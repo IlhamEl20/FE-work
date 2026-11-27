@@ -13,7 +13,6 @@ import {
   formatBytes,
   formatRelativeDate,
 } from "@/app/(main)/dashboard/file-manager/_components/data";
-import { AppLogo } from "@/components/app-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Breadcrumb,
@@ -122,7 +121,9 @@ export function PublicShareView({ token }: PublicShareViewProps) {
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2">
-            <AppLogo />
+            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-semibold">
+              IW
+            </span>
             <span className="font-semibold">{APP_CONFIG.name}</span>
           </Link>
           <span className="text-muted-foreground text-sm">Shared files</span>

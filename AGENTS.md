@@ -2,7 +2,9 @@
 
 ## Project overview
 
-Studio Admin is a responsive admin dashboard built with Next.js 16, React 19, TypeScript, Tailwind CSS v4, and shadcn/ui.
+Ilham Work is an admin dashboard for file management, users, roles, and public share links. It uses Next.js 16, React 19, TypeScript, Tailwind CSS v4, and shadcn/ui.
+
+Current dashboard screens are File Manager, Users, Roles, and Profile. The login route is `/login`, and public share pages live at `/share/[token]`.
 
 This repository uses the shadcn `radix-nova` style. The shadcn CLI reports `base: "radix"`, which refers to Radix UI. Always inspect the local components in `src/components/ui/` because individual wrappers may use different primitives.
 
@@ -42,11 +44,14 @@ npm run dev
 Docker build uses `output: "standalone"` and serves on port 7001:
 
 ```bash
-docker build --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8080 -t fe-workilham .
+docker build \
+  --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8080 \
+  --build-arg NEXT_PUBLIC_APP_URL=http://localhost:7001 \
+  -t fe-workilham .
 docker run -p 7001:7001 fe-workilham
 ```
 
-`NEXT_PUBLIC_API_BASE_URL` is a build-time value. The API must allow the frontend origin in `CORS_ORIGINS`, and `FILE_SHARE_BASE_URL` must point to `<frontend-origin>/share`.
+`NEXT_PUBLIC_API_BASE_URL` and `NEXT_PUBLIC_APP_URL` are build-time values. The API must allow the frontend origin in `CORS_ORIGINS`, and `FILE_SHARE_BASE_URL` must point to `<frontend-origin>/share`.
 
 Available commands:
 
@@ -80,7 +85,7 @@ Keep a component inside its route until it is reused by another feature. Do not 
 
 ## Creating or extending a screen
 
-1. Inspect the closest current screen before writing code. Finance, Infrastructure, CRM, and Analytics are useful references. Do not use routes under `(legacy)` as references for new screens unless maintaining a legacy route.
+1. Inspect the closest current screen before writing code. File Manager, Users, and Roles are useful references.
 2. When reproducing a UI from a screenshot or image, follow its visual direction closely, including layout, hierarchy, spacing, component structure, and important details. Implement it with the project's existing components and semantic theme tokens rather than copying raw color values. If the design needs a color that is not available through the existing theme tokens, or the user explicitly requests a non-theme color, use a named color from Tailwind's default palette. Do not use arbitrary hex, RGB, HSL, or OKLCH values.
 3. Reuse the existing dashboard shell, local components, layout controls, and theme tokens.
 4. Break each new page into focused components inside the route's `_components/` directory. Keep `page.tsx` small and focused on composing those pieces.

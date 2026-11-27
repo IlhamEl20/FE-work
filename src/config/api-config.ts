@@ -10,8 +10,8 @@ const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 
 export const API_BASE_URL = normalizeBaseUrl(configuredApiBaseUrl ? configuredApiBaseUrl : "http://localhost:8080");
 
-export const LOGIN_PATH = "/auth/v1/login";
+export const LOGIN_PATH = "/login";
 
-export const DASHBOARD_PATH = "/dashboard/default";
+export const DASHBOARD_PATH = "/dashboard/file-manager";
 
 export const UNAUTHORIZED_PATH = "/unauthorized";

@@ -2,15 +2,23 @@ import packageJson from "../../package.json";
 
 const currentYear = new Date().getFullYear();
 
+function normalizeAppUrl(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, "");
+  if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
+const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+
 export const APP_CONFIG = {
-  name: "Studio Admin",
-  url: "https://studio-admin.arhamkhnz.com",
-  repository: "https://github.com/arhamkhnz/next-shadcn-admin-dashboard",
+  name: "Ilham Work",
+  url: normalizeAppUrl(configuredAppUrl ? configuredAppUrl : "http://localhost:7001"),
   version: packageJson.version,
-  copyright: `© ${currentYear}, Studio Admin.`,
+  copyright: `© ${currentYear}, Ilham Work.`,
   meta: {
-    title: "Studio Admin: Open Source shadcn/ui Admin Dashboard",
-    description:
-      "Free, MIT-licensed shadcn/ui admin dashboard with 25+ screens and editions for Radix UI, Base UI, React Aria, and TanStack Start.",
+    title: "Ilham Work",
+    description: "Manage files, users, and access in one place.",
   },
 };

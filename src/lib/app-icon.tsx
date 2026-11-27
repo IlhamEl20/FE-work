@@ -1,10 +1,6 @@
 import { ImageResponse } from "next/og";
 
-import { AppLogo } from "@/components/app-logo";
-
 export function createAppIcon(size: number) {
-  const logoSize = size * 0.72;
-
   return new ImageResponse(
     <div
       style={{
@@ -15,9 +11,12 @@ export function createAppIcon(size: number) {
         height: "100%",
         background: "black",
         color: "white",
+        fontSize: Math.round(size * 0.34),
+        fontWeight: 700,
+        letterSpacing: -1,
       }}
     >
-      <AppLogo width={logoSize} height={logoSize} />
+      IW
     </div>,
     { width: size, height: size },
   );

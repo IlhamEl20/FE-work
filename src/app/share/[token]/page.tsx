@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 
+import { APP_CONFIG } from "@/config/app-config";
+
 import { PublicShareView } from "./_components/public-share";
 
 export const metadata: Metadata = {
-  title: "Shared files | Studio Admin",
+  title: `Shared files | ${APP_CONFIG.name}`,
   description: "View and download shared files.",
   robots: {
     index: false,

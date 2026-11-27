@@ -1,4 +1,5 @@
 "use client";
+
 import type { MouseEvent } from "react";
 
 import type { ReactTable } from "@tanstack/react-table";
@@ -15,9 +16,8 @@ import {
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { User } from "@/lib/api/users";
 import type { DataTableFeatures } from "@/lib/data-table-features";
-
-import type { UserRow } from "./data";
 
 function preventPaginationNavigation(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
@@ -34,7 +34,7 @@ function getPageNumbers(currentPage: number, pageCount: number) {
   return [currentPage - 1, currentPage, currentPage + 1];
 }
 
-export function UsersTable({ table }: { table: ReactTable<DataTableFeatures, UserRow> }) {
+export function UsersTable({ table }: { table: ReactTable<DataTableFeatures, User> }) {
   const pageCount = Math.max(table.getPageCount(), 1);
   const currentPage = Math.min(table.state.pagination.pageIndex + 1, pageCount);
   const pageNumbers = getPageNumbers(currentPage, pageCount);
@@ -59,11 +59,7 @@ export function UsersTable({ table }: { table: ReactTable<DataTableFeatures, Use
           <TableBody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className="border-border/60 hover:bg-white/2.5"
-                  data-state={table.state.rowSelection[row.id] && "selected"}
-                >
+                <TableRow key={row.id} className="border-border/60">
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id} className="px-3 py-4 align-middle">
                       <table.FlexRender cell={cell} />
@@ -74,7 +70,7 @@ export function UsersTable({ table }: { table: ReactTable<DataTableFeatures, Use
             ) : (
               <TableRow>
                 <TableCell colSpan={table.getVisibleLeafColumns().length} className="h-24 text-center">
-                  No results.
+                  No users match the current filters.
                 </TableCell>
               </TableRow>
             )}
@@ -84,7 +80,7 @@ export function UsersTable({ table }: { table: ReactTable<DataTableFeatures, Use
 
       <Separator />
 
-      <div className="flex items-center justify-between px-4">
+      <div className="flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-muted-foreground flex items-center gap-4 text-sm">
           <div className="flex items-center gap-2">
             <span>Rows per page</span>
@@ -111,7 +107,7 @@ export function UsersTable({ table }: { table: ReactTable<DataTableFeatures, Use
           </span>
         </div>
 
-        <Pagination className="mx-0 w-auto justify-start md:justify-end">
+        <Pagination className="mx-0 w-auto justify-start sm:justify-end">
           <PaginationContent>
             <PaginationItem>
               <PaginationPrevious

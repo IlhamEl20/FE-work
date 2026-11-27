@@ -9,7 +9,32 @@ const nextConfig = {
     return [
       {
         source: "/dashboard",
-        destination: "/dashboard/default",
+        destination: "/dashboard/file-manager",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/default",
+        destination: "/dashboard/file-manager",
+        permanent: false,
+      },
+      {
+        source: "/auth/v1/login",
+        destination: "/login",
+        permanent: false,
+      },
+      {
+        source: "/auth/v1/register",
+        destination: "/login",
+        permanent: false,
+      },
+      {
+        source: "/auth/v2/login",
+        destination: "/login",
+        permanent: false,
+      },
+      {
+        source: "/auth/v2/register",
+        destination: "/login",
         permanent: false,
       },
     ];

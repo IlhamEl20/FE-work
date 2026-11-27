@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 
+import { APP_CONFIG } from "@/config/app-config";
+
 import type { FileManagerView } from "./_components/data";
 import { FileManager } from "./_components/file-manager";
 
 export const metadata: Metadata = {
-  title: "File Manager | Studio Admin",
+  title: `File Manager | ${APP_CONFIG.name}`,
   description: "Browse, upload, share, and organize files and folders.",
   alternates: {
     canonical: "/dashboard/file-manager",
