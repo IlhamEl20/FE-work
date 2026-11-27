@@ -15,7 +15,9 @@
     "generate:presets": "ts-node -P tsconfig.scripts.json src/scripts/generate-theme-presets.ts"
   },
   "lint-staged": {
-    "*.{js,ts,jsx,tsx}": ["biome check --write --no-errors-on-unmatched"]
+    "*.{js,ts,jsx,tsx}": [
+      "biome check --write --no-errors-on-unmatched"
+    ]
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -26,6 +28,7 @@
     "@hookform/resolvers": "^5.9.2",
     "@shadcn/react": "^0.3.1",
     "@tanstack/react-table": "^9.3.1",
+    "axios": "^1.21.1",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",

@@ -131,6 +131,17 @@ _Deploy your own copy with one click._
 
 Your app will be running at [http://localhost:3000](http://localhost:3000)
 
+### Docker
+
+Build and run the production image on port 7001:
+
+```bash
+docker build --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com -t fe-workilham .
+docker run -p 7001:7001 fe-workilham
+```
+
+`NEXT_PUBLIC_API_BASE_URL` is inlined at build time. Rebuild the image when the API URL changes. The API must allow the frontend origin in `CORS_ORIGINS`, and `FILE_SHARE_BASE_URL` should point to `<frontend-origin>/share`.
+
 ### Formatting and Linting
 
 Format, lint, and organize imports

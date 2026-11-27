@@ -1,7 +1,3 @@
-"use client";
-
-import { useState } from "react";
-
 import { cn } from "cn";
 import { Star } from "lucide-react";
 
@@ -9,21 +5,34 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { FileManagerFile } from "@/lib/api/file-manager";
 
-import { type FileManagerFile, fileIcons } from "./data";
+import { fileIcons, fileKindFromName, formatBytes, formatRelativeDate, initialsFromName } from "./data";
 import { FileActions } from "./file-actions";
 
 interface FileListViewProps {
   files: FileManagerFile[];
+  canWrite: boolean;
+  canDelete: boolean;
+  canShare: boolean;
+  onToggleStar: (file: FileManagerFile) => void;
+  onDownload: (file: FileManagerFile) => void;
+  onShare: (file: FileManagerFile) => void;
+  onRename: (file: FileManagerFile) => void;
+  onTrash: (file: FileManagerFile) => void;
 }
 
-export function FileListView({ files }: FileListViewProps) {
-  const [listFiles, setListFiles] = useState(files);
-
-  function toggleStar(fileId: string) {
-    setListFiles((current) => current.map((file) => (file.id === fileId ? { ...file, starred: !file.starred } : file)));
-  }
-
+export function FileListView({
+  files,
+  canWrite,
+  canDelete,
+  canShare,
+  onToggleStar,
+  onDownload,
+  onShare,
+  onRename,
+  onTrash,
+}: FileListViewProps) {
   return (
     <Table>
       <TableHeader>
@@ -38,15 +47,22 @@ export function FileListView({ files }: FileListViewProps) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {listFiles.map((file) => {
-          const FileIcon = fileIcons[file.kind];
+        {files.map((file) => {
+          const kind = fileKindFromName(file.name, file.content_type);
+          const FileIcon = fileIcons[kind];
+          const owner = file.owner ?? "You";
 
           return (
             <TableRow key={file.id}>
               <TableCell className="pl-0">
                 <div className="flex min-w-0 items-center gap-3">
-                  <FileIcon className="text-muted-foreground size-5 shrink-0" />
-                  <Button variant="link" size="sm" className="h-auto max-w-72 justify-start px-0">
+                  <FileIcon className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto max-w-72 justify-start px-0"
+                    onClick={() => onDownload(file)}
+                  >
                     <span className="truncate">{file.name}</span>
                   </Button>
                   {file.shared && (
@@ -59,24 +75,40 @@ export function FileListView({ files }: FileListViewProps) {
               <TableCell className="hidden md:table-cell">
                 <div className="flex items-center gap-2">
                   <Avatar size="sm">
-                    <AvatarFallback>{file.ownerInitials}</AvatarFallback>
+                    <AvatarFallback>{initialsFromName(owner)}</AvatarFallback>
                   </Avatar>
-                  <span>{file.owner}</span>
+                  <span>{owner}</span>
                 </div>
               </TableCell>
-              <TableCell className="text-muted-foreground hidden lg:table-cell">{file.modifiedAt}</TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">{file.size}</TableCell>
+              <TableCell className="text-muted-foreground hidden lg:table-cell">
+                {formatRelativeDate(file.updated_at)}
+              </TableCell>
+              <TableCell className="text-muted-foreground hidden sm:table-cell">
+                {formatBytes(file.size_bytes)}
+              </TableCell>
               <TableCell>
                 <div className="flex items-center justify-end">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={file.starred ? `Unstar ${file.name}` : `Star ${file.name}`}
-                    onClick={() => toggleStar(file.id)}
-                  >
-                    <Star className={cn(file.starred && "fill-current")} />
-                  </Button>
-                  <FileActions file={file} onToggleStar={() => toggleStar(file.id)} />
+                  {canWrite && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={file.starred ? `Unstar ${file.name}` : `Star ${file.name}`}
+                      onClick={() => onToggleStar(file)}
+                    >
+                      <Star className={cn(file.starred && "fill-current")} />
+                    </Button>
+                  )}
+                  <FileActions
+                    file={file}
+                    canWrite={canWrite}
+                    canDelete={canDelete}
+                    canShare={canShare}
+                    onToggleStar={() => onToggleStar(file)}
+                    onDownload={() => onDownload(file)}
+                    onShare={() => onShare(file)}
+                    onRename={() => onRename(file)}
+                    onTrash={() => onTrash(file)}
+                  />
                 </div>
               </TableCell>
             </TableRow>

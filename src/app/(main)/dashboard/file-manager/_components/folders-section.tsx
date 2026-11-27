@@ -1,4 +1,4 @@
-import { Clock, Folder, MoreVertical } from "lucide-react";
+import { Clock, Folder, MoreVertical, Pencil, Share2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,21 +7,41 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import type { FileManagerFolder } from "@/lib/api/file-manager";
 
-import type { FileManagerFolder } from "./data";
+import { formatBytes, formatRelativeDate } from "./data";
 
 interface FoldersSectionProps {
   folders: FileManagerFolder[];
+  canWrite: boolean;
+  canDelete: boolean;
+  canShare: boolean;
+  onOpen: (folder: FileManagerFolder) => void;
+  onShare: (folder: FileManagerFolder) => void;
+  onRename: (folder: FileManagerFolder) => void;
+  onTrash: (folder: FileManagerFolder) => void;
 }
 
-export function FoldersSection({ folders }: FoldersSectionProps) {
+export function FoldersSection({
+  folders,
+  canWrite,
+  canDelete,
+  canShare,
+  onOpen,
+  onShare,
+  onRename,
+  onTrash,
+}: FoldersSectionProps) {
   return (
     <section className="flex flex-col gap-2" aria-labelledby="folders-heading">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Folders</h2>
+        <h2 className="text-lg font-medium" id="folders-heading">
+          Folders
+        </h2>
         <span className="text-muted-foreground text-sm">{folders.length} folders</span>
       </div>
       {folders.length > 0 ? (
@@ -31,11 +51,19 @@ export function FoldersSection({ folders }: FoldersSectionProps) {
               <CardHeader>
                 <div className="flex min-w-0 items-center gap-2">
                   <div className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-                    <Folder className="size-4.5" />
+                    <Folder className="size-4.5" aria-hidden="true" />
                   </div>
                   <div className="flex min-w-0 flex-col gap-1">
-                    <CardTitle className="truncate leading-none">{folder.name}</CardTitle>
-                    <CardDescription className="text-xs">{folder.fileCount} files</CardDescription>
+                    <CardTitle className="truncate leading-none">
+                      <button
+                        type="button"
+                        className="focus-visible:ring-ring max-w-full truncate text-left hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                        onClick={() => onOpen(folder)}
+                      >
+                        {folder.name}
+                      </button>
+                    </CardTitle>
+                    <CardDescription className="text-xs">{folder.file_count} files</CardDescription>
                   </div>
                 </div>
                 <CardAction>
@@ -45,22 +73,43 @@ export function FoldersSection({ folders }: FoldersSectionProps) {
                         <MoreVertical />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="w-48">
                       <DropdownMenuGroup>
-                        <DropdownMenuItem>Open folder</DropdownMenuItem>
-                        <DropdownMenuItem>Copy share link</DropdownMenuItem>
-                        <DropdownMenuItem>Rename</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => onOpen(folder)}>Open folder</DropdownMenuItem>
+                        {canShare && (
+                          <DropdownMenuItem onSelect={() => onShare(folder)}>
+                            <Share2 />
+                            Share link
+                          </DropdownMenuItem>
+                        )}
+                        {canWrite && (
+                          <DropdownMenuItem onSelect={() => onRename(folder)}>
+                            <Pencil />
+                            Rename
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuGroup>
+                      {canDelete && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem variant="destructive" onSelect={() => onTrash(folder)}>
+                              <Trash2 />
+                              Move to trash
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </CardAction>
               </CardHeader>
               <CardContent className="text-muted-foreground flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-1.5">
-                  <Clock className="size-3.5" />
-                  <span>Updated {folder.updatedAt}</span>
+                  <Clock className="size-3.5" aria-hidden="true" />
+                  <span>Updated {formatRelativeDate(folder.updated_at)}</span>
                 </div>
-                <span>{folder.size}</span>
+                <span>{formatBytes(folder.total_size_bytes)}</span>
               </CardContent>
             </Card>
           ))}

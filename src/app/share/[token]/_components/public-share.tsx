@@ -1,0 +1,388 @@
+"use client";
+
+import { Fragment, useEffect, useState } from "react";
+
+import Link from "next/link";
+
+import { format } from "date-fns";
+import { CircleAlert, Download, Folder, Lock } from "lucide-react";
+
+import {
+  fileIcons,
+  fileKindFromName,
+  formatBytes,
+  formatRelativeDate,
+} from "@/app/(main)/dashboard/file-manager/_components/data";
+import { AppLogo } from "@/components/app-logo";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { APP_CONFIG } from "@/config/app-config";
+import {
+  type FileManagerFile,
+  type PublicShareData,
+  type PublicShareFile,
+  type PublicShareFolder,
+  resolveApiUrl,
+} from "@/lib/api/file-manager";
+import { getPublicShare, PublicShareError, unlockPublicShare } from "@/lib/api/public-share";
+
+interface PublicShareViewProps {
+  token: string;
+}
+
+export function PublicShareView({ token }: PublicShareViewProps) {
+  const [data, setData] = useState<PublicShareData | null>(null);
+  const [parentId, setParentId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    // Read the counter so the effect reruns after an unlock or retry.
+    void retryKey;
+    let cancelled = false;
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
+    setNotFound(false);
+
+    getPublicShare(token, parentId, controller.signal)
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        setData(result);
+        setNeedsPassword(false);
+      })
+      .catch((cause) => {
+        if (cancelled) {
+          return;
+        }
+        if (cause instanceof PublicShareError && cause.code === "SHARE_PASSWORD_REQUIRED") {
+          setNeedsPassword(true);
+          setData(null);
+          return;
+        }
+        if (cause instanceof PublicShareError && cause.status === 404) {
+          setNotFound(true);
+          setData(null);
+          return;
+        }
+        setError(cause instanceof PublicShareError ? cause.message : "Unable to load this share link.");
+        setData(null);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [token, parentId, retryKey]);
+
+  const handleUnlock = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setUnlockError(null);
+    setIsUnlocking(true);
+    try {
+      await unlockPublicShare(token, password);
+      setPassword("");
+      setRetryKey((value) => value + 1);
+    } catch (cause) {
+      setUnlockError(cause instanceof PublicShareError ? cause.message : "Unable to unlock this share link.");
+    } finally {
+      setIsUnlocking(false);
+    }
+  };
+
+  return (
+    <div className="bg-background min-h-dvh">
+      <header className="border-b">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2">
+            <AppLogo />
+            <span className="font-semibold">{APP_CONFIG.name}</span>
+          </Link>
+          <span className="text-muted-foreground text-sm">Shared files</span>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
+        {isLoading ? (
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-10 w-64" />
+            <Skeleton className="h-4 w-48" />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {["item-1", "item-2", "item-3", "item-4", "item-5", "item-6"].map((key) => (
+                <Skeleton key={key} className="h-24 w-full" />
+              ))}
+            </div>
+          </div>
+        ) : notFound ? (
+          <UnavailableState
+            title="This share link is unavailable"
+            description="The link may have expired, been revoked, or the shared item no longer exists."
+          />
+        ) : needsPassword ? (
+          <div className="mx-auto flex w-full max-w-sm flex-col gap-6 py-10">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="bg-muted flex size-12 items-center justify-center rounded-full">
+                <Lock className="size-6" aria-hidden="true" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h1 className="text-2xl font-semibold">Password required</h1>
+                <p className="text-muted-foreground text-sm">Enter the password to view this shared item.</p>
+              </div>
+            </div>
+            <form className="flex flex-col gap-4" onSubmit={handleUnlock}>
+              {unlockError && (
+                <Alert variant="destructive">
+                  <CircleAlert />
+                  <AlertTitle>Could not unlock</AlertTitle>
+                  <AlertDescription>{unlockError}</AlertDescription>
+                </Alert>
+              )}
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="public-share-password">Password</FieldLabel>
+                  <Input
+                    id="public-share-password"
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="current-password"
+                    autoFocus
+                  />
+                </Field>
+              </FieldGroup>
+              <Button type="submit" disabled={isUnlocking}>
+                {isUnlocking && <Spinner />}
+                Unlock
+              </Button>
+            </form>
+          </div>
+        ) : error ? (
+          <UnavailableState
+            title="Could not load this share"
+            description={error}
+            onRetry={() => setRetryKey((value) => value + 1)}
+          />
+        ) : data?.type === "file" ? (
+          <PublicFileCard data={data} token={token} />
+        ) : data?.type === "folder" ? (
+          <PublicFolderView data={data} onOpenFolder={setParentId} onNavigate={setParentId} token={token} />
+        ) : (
+          <UnavailableState
+            title="This share link is unavailable"
+            description="The link may have expired, been revoked, or the shared item no longer exists."
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function UnavailableState({
+  title,
+  description,
+  onRetry,
+}: {
+  title: string;
+  description: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-20 text-center">
+      <Lock className="text-muted-foreground size-12" aria-hidden="true" />
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        <p className="text-muted-foreground text-sm">{description}</p>
+      </div>
+      {onRetry && (
+        <Button type="button" variant="outline" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function PublicFileCard({ data, token }: { data: PublicShareFile; token: string }) {
+  const kind = fileKindFromName(data.name, data.content_type);
+  const FileIcon = fileIcons[kind];
+  const downloadUrl = data.download_url || `/api/v1/public/shares/${token}/download`;
+
+  return (
+    <Card className="mx-auto w-full max-w-xl">
+      <CardHeader>
+        <div className="flex items-center gap-3">
+          <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-xl">
+            <FileIcon className="size-6" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <CardTitle className="truncate">{data.name}</CardTitle>
+            <CardDescription>Shared by {data.owner}</CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="text-muted-foreground flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <span>{formatBytes(data.size_bytes)}</span>
+        {data.expires_at && <span>Link expires {format(new Date(data.expires_at), "MMM d, yyyy")}</span>}
+      </CardContent>
+      <CardFooter>
+        <Button asChild>
+          <a href={resolveApiUrl(downloadUrl)} rel="noreferrer">
+            <Download data-icon="inline-start" />
+            Download file
+          </a>
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function PublicFolderView({
+  data,
+  token,
+  onOpenFolder,
+  onNavigate,
+}: {
+  data: PublicShareFolder;
+  token: string;
+  onOpenFolder: (id: string) => void;
+  onNavigate: (id: string | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
+        <p className="text-muted-foreground text-sm">
+          Shared by {data.owner}
+          {data.expires_at ? ` · Link expires ${format(new Date(data.expires_at), "MMM d, yyyy")}` : ""}
+        </p>
+      </div>
+
+      {data.breadcrumb.length > 0 && (
+        <Breadcrumb>
+          <BreadcrumbList>
+            {data.breadcrumb.map((crumb, index) => (
+              <Fragment key={crumb.id ?? "root"}>
+                {index > 0 && <BreadcrumbSeparator />}
+                <BreadcrumbItem>
+                  {index === data.breadcrumb.length - 1 ? (
+                    <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+                  ) : (
+                    <BreadcrumbLink asChild>
+                      <button type="button" onClick={() => onNavigate(crumb.id)}>
+                        {crumb.name}
+                      </button>
+                    </BreadcrumbLink>
+                  )}
+                </BreadcrumbItem>
+              </Fragment>
+            ))}
+          </BreadcrumbList>
+        </Breadcrumb>
+      )}
+
+      {data.folders.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="shared-folders">
+          <h2 className="text-lg font-medium" id="shared-folders">
+            Folders
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {data.folders.map((folder) => (
+              <button
+                key={folder.id}
+                type="button"
+                className="border-border/70 bg-background hover:bg-muted/50 focus-visible:ring-ring flex items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                onClick={() => onOpenFolder(folder.id)}
+              >
+                <div className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg">
+                  <Folder className="size-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{folder.name}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    {folder.file_count} files · {formatBytes(folder.total_size_bytes)}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-2" aria-labelledby="shared-files">
+        <h2 className="text-lg font-medium" id="shared-files">
+          Files
+        </h2>
+        {data.files.length === 0 ? (
+          <Empty className="min-h-40">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Folder />
+              </EmptyMedia>
+              <EmptyTitle>No files here</EmptyTitle>
+              <EmptyDescription>This shared folder does not contain files at this level.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <ul className="divide-border/70 divide-y rounded-xl border">
+            {data.files.map((file) => (
+              <PublicFileRow key={file.id} file={file} token={token} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function PublicFileRow({ file, token }: { file: FileManagerFile; token: string }) {
+  const kind = fileKindFromName(file.name, file.content_type);
+  const FileIcon = fileIcons[kind];
+  const downloadUrl = file.download_url ?? `/api/v1/public/shares/${token}/files/${file.id}/download`;
+
+  return (
+    <li className="flex items-center gap-3 p-3 sm:p-4">
+      <div className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+        <FileIcon className="size-4" aria-hidden="true" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{file.name}</span>
+        <span className="text-muted-foreground block text-xs">
+          {formatBytes(file.size_bytes)} · Modified {formatRelativeDate(file.updated_at)}
+        </span>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <a href={resolveApiUrl(downloadUrl)} rel="noreferrer">
+          <Download data-icon="inline-start" />
+          Download
+        </a>
+      </Button>
+    </li>
+  );
+}

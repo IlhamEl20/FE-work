@@ -1,4 +1,4 @@
-import { Download, MoreVertical, Share2, Star, Trash2 } from "lucide-react";
+import { Download, MoreVertical, Pencil, Share2, Star, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -9,15 +9,31 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-import type { FileManagerFile } from "./data";
+import type { FileManagerFile } from "@/lib/api/file-manager";
 
 interface FileActionsProps {
   file: FileManagerFile;
+  canWrite: boolean;
+  canDelete: boolean;
+  canShare: boolean;
   onToggleStar: () => void;
+  onDownload: () => void;
+  onShare: () => void;
+  onRename: () => void;
+  onTrash: () => void;
 }
 
-export function FileActions({ file, onToggleStar }: FileActionsProps) {
+export function FileActions({
+  file,
+  canWrite,
+  canDelete,
+  canShare,
+  onToggleStar,
+  onDownload,
+  onShare,
+  onRename,
+  onTrash,
+}: FileActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -25,28 +41,42 @@ export function FileActions({ file, onToggleStar }: FileActionsProps) {
           <MoreVertical />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-48" align="end">
+      <DropdownMenuContent className="w-52" align="end">
         <DropdownMenuGroup>
-          <DropdownMenuItem onSelect={onToggleStar}>
-            <Star />
-            {file.starred ? "Remove from starred" : "Add to starred"}
-          </DropdownMenuItem>
-          <DropdownMenuItem>
+          {canWrite && (
+            <DropdownMenuItem onSelect={onToggleStar}>
+              <Star />
+              {file.starred ? "Remove from starred" : "Add to starred"}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={onDownload}>
             <Download />
             Download
           </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Share2 />
-            Copy share link
-          </DropdownMenuItem>
+          {canShare && (
+            <DropdownMenuItem onSelect={onShare}>
+              <Share2 />
+              Share link
+            </DropdownMenuItem>
+          )}
+          {canWrite && (
+            <DropdownMenuItem onSelect={onRename}>
+              <Pencil />
+              Rename
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem variant="destructive">
-            <Trash2 />
-            Move to trash
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        {canDelete && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem variant="destructive" onSelect={onTrash}>
+                <Trash2 />
+                Move to trash
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -41,6 +41,7 @@ export interface NavSubItem {
   badge?: NavBadge;
   disabled?: boolean;
   newTab?: boolean;
+  requiredPermissions?: readonly string[];
 }
 
 interface NavItemBase {
@@ -50,6 +51,7 @@ interface NavItemBase {
   badge?: NavBadge;
   disabled?: boolean;
   newTab?: boolean;
+  requiredPermissions?: readonly string[];
 }
 
 export interface NavMainLinkItem extends NavItemBase {
@@ -133,6 +135,7 @@ export const sidebarItems: NavGroup[] = [
         title: "File Manager",
         url: "/dashboard/file-manager",
         icon: FolderOpen,
+        requiredPermissions: ["files.read"],
       },
       {
         id: "patient-monitoring",
@@ -247,12 +250,14 @@ export const sidebarItems: NavGroup[] = [
         title: "Users",
         url: "/dashboard/users",
         icon: Users,
+        requiredPermissions: ["users.read", "users.manage"],
       },
       {
         id: "roles",
         title: "Roles",
         url: "/dashboard/roles",
         icon: Lock,
+        requiredPermissions: ["rbac.read", "rbac.manage"],
       },
       {
         id: "authentication",

@@ -9,18 +9,39 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import type { FileManagerSort } from "@/lib/api/file-manager";
 
-export function FileManagerToolbar() {
+export type FileManagerFilter = "all" | "starred" | "shared";
+
+interface FileManagerToolbarProps {
+  query: string;
+  onQueryChange: (value: string) => void;
+  filter: FileManagerFilter;
+  onFilterChange: (value: FileManagerFilter) => void;
+  sort: FileManagerSort;
+  onSortChange: (value: FileManagerSort) => void;
+}
+
+export function FileManagerToolbar({
+  query,
+  onQueryChange,
+  filter,
+  onFilterChange,
+  sort,
+  onSortChange,
+}: FileManagerToolbarProps) {
   return (
     <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
       <InputGroup className="md:max-w-lg">
-        <InputGroupInput placeholder="Search files and folders..." aria-label="Search files and folders" />
+        <InputGroupInput
+          placeholder="Search files and folders..."
+          aria-label="Search files and folders"
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+        />
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>
@@ -33,10 +54,13 @@ export function FileManagerToolbar() {
               Filter & sort
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Show</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value="all">
+              <DropdownMenuRadioGroup
+                value={filter}
+                onValueChange={(value) => onFilterChange(value as FileManagerFilter)}
+              >
                 <DropdownMenuRadioItem value="all">All files</DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="starred">Starred</DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="shared">Shared</DropdownMenuRadioItem>
@@ -44,39 +68,15 @@ export function FileManagerToolbar() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <SlidersHorizontal />
-                  File type
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent sideOffset={8}>
-                  <DropdownMenuGroup>
-                    <DropdownMenuRadioGroup value="all">
-                      <DropdownMenuRadioItem value="all">All types</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="archive">Archive</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="design">Design</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="document">Document</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="pdf">PDF</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="spreadsheet">Spreadsheet</DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
+              <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={sort} onValueChange={(value) => onSortChange(value as FileManagerSort)}>
+                <DropdownMenuRadioItem value="updated_at">
                   <ArrowUpDown />
-                  Sort by
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent sideOffset={8}>
-                  <DropdownMenuGroup>
-                    <DropdownMenuRadioGroup value="modified">
-                      <DropdownMenuRadioItem value="modified">Last modified</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="name">Name</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="size">File size</DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+                  Last modified
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="name">Name</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="size">File size</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>

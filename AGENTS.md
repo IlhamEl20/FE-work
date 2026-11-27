@@ -39,6 +39,15 @@ npm install
 npm run dev
 ```
 
+Docker build uses `output: "standalone"` and serves on port 7001:
+
+```bash
+docker build --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8080 -t fe-workilham .
+docker run -p 7001:7001 fe-workilham
+```
+
+`NEXT_PUBLIC_API_BASE_URL` is a build-time value. The API must allow the frontend origin in `CORS_ORIGINS`, and `FILE_SHARE_BASE_URL` must point to `<frontend-origin>/share`.
+
 Available commands:
 
 ```bash
@@ -62,7 +71,10 @@ Keep feature code close to the route that owns it.
 - Shared application components: `src/components/`
 - Local shadcn components: `src/components/ui/`
 - Shared hooks and utilities: `src/hooks/` and `src/lib/`
+- HTTP clients and typed API functions: `src/lib/api/`
 - Theme presets: `src/styles/presets/`
+
+Auth uses an in-memory access token with refresh cookie rotation in `src/lib/api/client.ts`. File manager requests use `apiRequest` from the same module. Public share requests use `src/lib/api/public-share.ts` so a password challenge never triggers auth refresh. Do not call `fetch` directly for API requests; use the existing axios clients.
 
 Keep a component inside its route until it is reused by another feature. Do not move screen-specific code into a shared directory preemptively.
 
