@@ -5,7 +5,7 @@ import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { format } from "date-fns";
-import { CircleAlert, Download, Folder, Lock } from "lucide-react";
+import { CircleAlert, Download, Eye, Folder, Lock } from "lucide-react";
 
 import {
   fileIcons,
@@ -13,6 +13,7 @@ import {
   formatBytes,
   formatRelativeDate,
 } from "@/app/(main)/dashboard/file-manager/_components/data";
+import { FilePreviewDialog, type FilePreviewTarget } from "@/components/file-preview-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Breadcrumb,
@@ -54,6 +55,7 @@ export function PublicShareView({ token }: PublicShareViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const [previewTarget, setPreviewTarget] = useState<FilePreviewTarget | null>(null);
 
   useEffect(() => {
     // Read the counter so the effect reruns after an unlock or retry.
@@ -100,6 +102,21 @@ export function PublicShareView({ token }: PublicShareViewProps) {
       controller.abort();
     };
   }, [token, parentId, retryKey]);
+
+  const triggerDirectDownload = (url: string) => {
+    const anchor = document.createElement("a");
+    anchor.href = resolveApiUrl(url);
+    anchor.rel = "noreferrer";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  };
+
+  const handlePreviewDownload = () => {
+    if (previewTarget?.downloadUrl) {
+      triggerDirectDownload(previewTarget.downloadUrl);
+    }
+  };
 
   const handleUnlock = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -191,9 +208,15 @@ export function PublicShareView({ token }: PublicShareViewProps) {
             onRetry={() => setRetryKey((value) => value + 1)}
           />
         ) : data?.type === "file" ? (
-          <PublicFileCard data={data} token={token} />
+          <PublicFileCard data={data} token={token} onPreview={setPreviewTarget} />
         ) : data?.type === "folder" ? (
-          <PublicFolderView data={data} onOpenFolder={setParentId} onNavigate={setParentId} token={token} />
+          <PublicFolderView
+            data={data}
+            onOpenFolder={setParentId}
+            onNavigate={setParentId}
+            onPreview={setPreviewTarget}
+            token={token}
+          />
         ) : (
           <UnavailableState
             title="This share link is unavailable"
@@ -201,6 +224,14 @@ export function PublicShareView({ token }: PublicShareViewProps) {
           />
         )}
       </main>
+
+      <FilePreviewDialog
+        target={previewTarget}
+        onOpenChange={(open) => !open && setPreviewTarget(null)}
+        publicToken={token}
+        publicFileId={previewTarget?.id}
+        onDownload={previewTarget?.downloadUrl ? handlePreviewDownload : undefined}
+      />
     </div>
   );
 }
@@ -230,10 +261,18 @@ function UnavailableState({
   );
 }
 
-function PublicFileCard({ data, token }: { data: PublicShareFile; token: string }) {
+function PublicFileCard({
+  data,
+  token,
+  onPreview,
+}: {
+  data: PublicShareFile;
+  token: string;
+  onPreview: (target: FilePreviewTarget) => void;
+}) {
   const kind = fileKindFromName(data.name, data.content_type);
   const FileIcon = fileIcons[kind];
-  const downloadUrl = data.download_url || `/api/v1/public/shares/${token}/download`;
+  const downloadUrl = data.download_url ? data.download_url : `/api/v1/public/shares/${token}/download`;
 
   return (
     <Card className="mx-auto w-full max-w-xl">
@@ -252,7 +291,22 @@ function PublicFileCard({ data, token }: { data: PublicShareFile; token: string 
         <span>{formatBytes(data.size_bytes)}</span>
         {data.expires_at && <span>Link expires {format(new Date(data.expires_at), "MMM d, yyyy")}</span>}
       </CardContent>
-      <CardFooter>
+      <CardFooter className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            onPreview({
+              name: data.name,
+              contentType: data.content_type,
+              sizeBytes: data.size_bytes,
+              downloadUrl,
+            })
+          }
+        >
+          <Eye data-icon="inline-start" />
+          Preview
+        </Button>
         <Button asChild>
           <a href={resolveApiUrl(downloadUrl)} rel="noreferrer">
             <Download data-icon="inline-start" />
@@ -269,11 +323,13 @@ function PublicFolderView({
   token,
   onOpenFolder,
   onNavigate,
+  onPreview,
 }: {
   data: PublicShareFolder;
   token: string;
   onOpenFolder: (id: string) => void;
   onNavigate: (id: string | null) => void;
+  onPreview: (target: FilePreviewTarget) => void;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -353,7 +409,7 @@ function PublicFolderView({
         ) : (
           <ul className="divide-border/70 divide-y rounded-xl border">
             {data.files.map((file) => (
-              <PublicFileRow key={file.id} file={file} token={token} />
+              <PublicFileRow key={file.id} file={file} token={token} onPreview={onPreview} />
             ))}
           </ul>
         )}
@@ -362,13 +418,21 @@ function PublicFolderView({
   );
 }
 
-function PublicFileRow({ file, token }: { file: FileManagerFile; token: string }) {
+function PublicFileRow({
+  file,
+  token,
+  onPreview,
+}: {
+  file: FileManagerFile;
+  token: string;
+  onPreview: (target: FilePreviewTarget) => void;
+}) {
   const kind = fileKindFromName(file.name, file.content_type);
   const FileIcon = fileIcons[kind];
   const downloadUrl = file.download_url ?? `/api/v1/public/shares/${token}/files/${file.id}/download`;
 
   return (
-    <li className="flex items-center gap-3 p-3 sm:p-4">
+    <li className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
       <div className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
         <FileIcon className="size-4" aria-hidden="true" />
       </div>
@@ -378,12 +442,31 @@ function PublicFileRow({ file, token }: { file: FileManagerFile; token: string }
           {formatBytes(file.size_bytes)} · Modified {formatRelativeDate(file.updated_at)}
         </span>
       </div>
-      <Button asChild variant="outline" size="sm">
-        <a href={resolveApiUrl(downloadUrl)} rel="noreferrer">
-          <Download data-icon="inline-start" />
-          Download
-        </a>
-      </Button>
+      <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            onPreview({
+              id: file.id,
+              name: file.name,
+              contentType: file.content_type,
+              sizeBytes: file.size_bytes,
+              downloadUrl,
+            })
+          }
+        >
+          <Eye data-icon="inline-start" />
+          Preview
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <a href={resolveApiUrl(downloadUrl)} rel="noreferrer">
+            <Download data-icon="inline-start" />
+            Download
+          </a>
+        </Button>
+      </div>
     </li>
   );
 }

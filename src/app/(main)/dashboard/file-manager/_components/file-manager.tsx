@@ -6,6 +6,7 @@ import { CircleAlert, FolderPlus, Grid2X2, List, Trash2, Upload } from "lucide-r
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { FilePreviewDialog } from "@/components/file-preview-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -99,6 +100,7 @@ export function FileManager({ initialView }: FileManagerProps) {
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<FileManagerFile | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -253,10 +255,14 @@ export function FileManager({ initialView }: FileManagerProps) {
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
       toast.error(cause instanceof ApiError ? cause.message : "Unable to download this file.");
     }
+  };
+
+  const handlePreview = (file: FileManagerFile) => {
+    setPreviewTarget(file);
   };
 
   const uploadFiles = async (files: File[]) => {
@@ -538,6 +544,7 @@ export function FileManager({ initialView }: FileManagerProps) {
                 canWrite={canWrite}
                 canDelete={canDelete}
                 canShare={canShare}
+                onPreview={handlePreview}
                 onToggleStar={handleToggleStar}
                 onDownload={handleDownload}
                 onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
@@ -550,6 +557,7 @@ export function FileManager({ initialView }: FileManagerProps) {
                 canWrite={canWrite}
                 canDelete={canDelete}
                 canShare={canShare}
+                onPreview={handlePreview}
                 onToggleStar={handleToggleStar}
                 onDownload={handleDownload}
                 onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
@@ -572,6 +580,20 @@ export function FileManager({ initialView }: FileManagerProps) {
       <NewFolderDialog open={newFolderOpen} onOpenChange={setNewFolderOpen} parentId={folderId} onCreated={refresh} />
       <RenameDialog target={renameTarget} onOpenChange={(open) => !open && setRenameTarget(null)} onRenamed={refresh} />
       <ShareDialog target={shareTarget} onOpenChange={(open) => !open && setShareTarget(null)} />
+      <FilePreviewDialog
+        target={
+          previewTarget
+            ? {
+                name: previewTarget.name,
+                contentType: previewTarget.content_type,
+                sizeBytes: previewTarget.size_bytes,
+              }
+            : null
+        }
+        onOpenChange={(open) => !open && setPreviewTarget(null)}
+        privateFileId={previewTarget?.id}
+        onDownload={previewTarget ? () => void handleDownload(previewTarget) : undefined}
+      />
       <TrashSheet
         open={trashOpen}
         onOpenChange={setTrashOpen}

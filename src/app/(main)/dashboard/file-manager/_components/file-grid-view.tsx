@@ -13,6 +13,7 @@ interface FileGridViewProps {
   canWrite: boolean;
   canDelete: boolean;
   canShare: boolean;
+  onPreview: (file: FileManagerFile) => void;
   onToggleStar: (file: FileManagerFile) => void;
   onDownload: (file: FileManagerFile) => void;
   onShare: (file: FileManagerFile) => void;
@@ -25,6 +26,7 @@ export function FileGridView({
   canWrite,
   canDelete,
   canShare,
+  onPreview,
   onToggleStar,
   onDownload,
   onShare,
@@ -63,7 +65,15 @@ export function FileGridView({
               </div>
             </CardContent>
             <CardHeader>
-              <CardTitle className="truncate">{file.name}</CardTitle>
+              <CardTitle className="truncate">
+                <button
+                  type="button"
+                  className="focus-visible:ring-ring max-w-full truncate text-left hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                  onClick={() => onPreview(file)}
+                >
+                  {file.name}
+                </button>
+              </CardTitle>
               <CardDescription className="truncate">
                 Modified {formatRelativeDate(file.updated_at)} by {file.owner ?? "You"}
               </CardDescription>
@@ -73,6 +83,7 @@ export function FileGridView({
                   canWrite={canWrite}
                   canDelete={canDelete}
                   canShare={canShare}
+                  onPreview={() => onPreview(file)}
                   onToggleStar={() => onToggleStar(file)}
                   onDownload={() => onDownload(file)}
                   onShare={() => onShare(file)}

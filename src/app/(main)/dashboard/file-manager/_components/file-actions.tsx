@@ -1,4 +1,4 @@
-import { Download, MoreVertical, Pencil, Share2, Star, Trash2 } from "lucide-react";
+import { Download, Eye, MoreVertical, Pencil, Share2, Star, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +16,7 @@ interface FileActionsProps {
   canWrite: boolean;
   canDelete: boolean;
   canShare: boolean;
+  onPreview: () => void;
   onToggleStar: () => void;
   onDownload: () => void;
   onShare: () => void;
@@ -28,6 +29,7 @@ export function FileActions({
   canWrite,
   canDelete,
   canShare,
+  onPreview,
   onToggleStar,
   onDownload,
   onShare,
@@ -43,6 +45,10 @@ export function FileActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-52" align="end">
         <DropdownMenuGroup>
+          <DropdownMenuItem onSelect={onPreview}>
+            <Eye />
+            Preview
+          </DropdownMenuItem>
           {canWrite && (
             <DropdownMenuItem onSelect={onToggleStar}>
               <Star />

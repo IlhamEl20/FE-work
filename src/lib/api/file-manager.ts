@@ -245,6 +245,29 @@ export async function downloadFileManagerFile(id: string): Promise<Blob> {
   });
 }
 
+export async function fetchFileManagerFileContent(id: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  return apiRequest<ArrayBuffer>({
+    method: "GET",
+    url: `/api/v1/file-manager/files/${id}/download`,
+    responseType: "arraybuffer",
+    signal,
+  });
+}
+
+export interface FilePreviewTicket {
+  preview_url: string;
+  expires_at: string;
+}
+
+export async function createFileManagerPreviewTicket(id: string, signal?: AbortSignal): Promise<FilePreviewTicket> {
+  const payload = await apiRequest<{ data: FilePreviewTicket }>({
+    method: "POST",
+    url: `/api/v1/file-manager/files/${id}/preview-ticket`,
+    signal,
+  });
+  return payload.data;
+}
+
 export async function listFileManagerTrash(
   params: { kind?: FileManagerItemType; ownerId?: string | null; limit?: number; offset?: number } = {},
 ): Promise<TrashList> {

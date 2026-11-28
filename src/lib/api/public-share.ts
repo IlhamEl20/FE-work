@@ -77,6 +77,35 @@ export async function getPublicShare(
   }
 }
 
+export function getPublicSharePreviewUrl(token: string, fileId?: string): string {
+  const encodedToken = encodeURIComponent(token);
+  if (fileId) {
+    return `/api/v1/public/shares/${encodedToken}/files/${encodeURIComponent(fileId)}/preview`;
+  }
+  return `/api/v1/public/shares/${encodedToken}/preview`;
+}
+
+export async function fetchPublicShareFileContent(
+  token: string,
+  fileId?: string,
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
+  const encodedToken = encodeURIComponent(token);
+  const url = fileId
+    ? `/api/v1/public/shares/${encodedToken}/files/${encodeURIComponent(fileId)}/download`
+    : `/api/v1/public/shares/${encodedToken}/download`;
+
+  try {
+    const response = await publicHttp.get<ArrayBuffer>(url, {
+      responseType: "arraybuffer",
+      signal,
+    });
+    return response.data;
+  } catch (error) {
+    throw toPublicShareError(error);
+  }
+}
+
 export async function unlockPublicShare(
   token: string,
   password: string,

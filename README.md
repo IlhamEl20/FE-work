@@ -12,7 +12,7 @@ Admin dashboard for file management, users, roles, and public share links.
 ## Screens
 
 - `/login`: sign in
-- `/dashboard/file-manager`: folders, files, trash, share links
+- `/dashboard/file-manager`: folders, files, preview (images, PDF, text, DOCX, XLSX, audio, video), trash, share links
 - `/dashboard/users`: user accounts and role assignment
 - `/dashboard/roles`: roles and permissions
 - `/dashboard/profile`: current account and effective permissions

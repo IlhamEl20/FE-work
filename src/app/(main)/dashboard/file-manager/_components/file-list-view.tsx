@@ -15,6 +15,7 @@ interface FileListViewProps {
   canWrite: boolean;
   canDelete: boolean;
   canShare: boolean;
+  onPreview: (file: FileManagerFile) => void;
   onToggleStar: (file: FileManagerFile) => void;
   onDownload: (file: FileManagerFile) => void;
   onShare: (file: FileManagerFile) => void;
@@ -27,6 +28,7 @@ export function FileListView({
   canWrite,
   canDelete,
   canShare,
+  onPreview,
   onToggleStar,
   onDownload,
   onShare,
@@ -61,7 +63,7 @@ export function FileListView({
                     variant="link"
                     size="sm"
                     className="h-auto max-w-72 justify-start px-0"
-                    onClick={() => onDownload(file)}
+                    onClick={() => onPreview(file)}
                   >
                     <span className="truncate">{file.name}</span>
                   </Button>
@@ -103,6 +105,7 @@ export function FileListView({
                     canWrite={canWrite}
                     canDelete={canDelete}
                     canShare={canShare}
+                    onPreview={() => onPreview(file)}
                     onToggleStar={() => onToggleStar(file)}
                     onDownload={() => onDownload(file)}
                     onShare={() => onShare(file)}
