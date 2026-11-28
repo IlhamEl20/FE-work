@@ -1,4 +1,4 @@
-import { CheckSquare, FolderOpen, Kanban, Lock, type LucideIcon, UserRound, Users } from "lucide-react";
+import { CheckSquare, FolderOpen, Kanban, Lock, type LucideIcon, MessageCircle, UserRound, Users } from "lucide-react";
 
 export type NavBadge = "new" | "updated" | "soon";
 
@@ -51,6 +51,13 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/file-manager",
         icon: FolderOpen,
         requiredPermissions: ["files.read"],
+      },
+      {
+        id: "whatsapp",
+        title: "WhatsApp",
+        url: "/dashboard/whatsapp",
+        icon: MessageCircle,
+        requiredPermissions: ["whatsapp.read"],
       },
       {
         id: "users",

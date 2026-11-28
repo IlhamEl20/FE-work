@@ -4,7 +4,7 @@
 
 Ilham Work is an admin dashboard for file management, users, roles, and public share links. It uses Next.js 16, React 19, TypeScript, Tailwind CSS v4, and shadcn/ui.
 
-Current dashboard screens are File Manager, Users, Roles, and Profile. The login route is `/login`, and public share pages live at `/share/[token]`.
+Current dashboard screens are File Manager, WhatsApp, Users, Roles, and Profile. The login route is `/login`, and public share pages live at `/share/[token]`.
 
 This repository uses the shadcn `radix-nova` style. The shadcn CLI reports `base: "radix"`, which refers to Radix UI. Always inspect the local components in `src/components/ui/` because individual wrappers may use different primitives.
 
