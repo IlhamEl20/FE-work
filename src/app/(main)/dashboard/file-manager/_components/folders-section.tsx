@@ -1,4 +1,7 @@
-import { Clock, Folder, MoreVertical, Pencil, Share2, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { cn } from "cn";
+import { Clock, Folder, MoreVertical, Pencil, Share2, Trash2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +17,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import type { FileManagerFolder } from "@/lib/api/file-manager";
 
 import { formatBytes, formatRelativeDate } from "./data";
+import { filesFromDataTransfer, hasDraggedFiles } from "./drop-utils";
 
 interface FoldersSectionProps {
   folders: FileManagerFolder[];
@@ -24,6 +28,7 @@ interface FoldersSectionProps {
   onShare: (folder: FileManagerFolder) => void;
   onRename: (folder: FileManagerFolder) => void;
   onTrash: (folder: FileManagerFolder) => void;
+  onDropFiles?: (folder: FileManagerFolder, files: File[]) => void;
 }
 
 export function FoldersSection({
@@ -35,7 +40,20 @@ export function FoldersSection({
   onShare,
   onRename,
   onTrash,
+  onDropFiles,
 }: FoldersSectionProps) {
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const resetDropTarget = () => setDropTargetId(null);
+    window.addEventListener("dragend", resetDropTarget);
+    window.addEventListener("drop", resetDropTarget);
+    return () => {
+      window.removeEventListener("dragend", resetDropTarget);
+      window.removeEventListener("drop", resetDropTarget);
+    };
+  }, []);
+
   return (
     <section className="flex flex-col gap-2" aria-labelledby="folders-heading">
       <div className="flex items-center justify-between">
@@ -47,7 +65,49 @@ export function FoldersSection({
       {folders.length > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {folders.map((folder) => (
-            <Card key={folder.id} size="sm">
+            <Card
+              key={folder.id}
+              size="sm"
+              className={cn(
+                "relative transition-shadow",
+                dropTargetId === folder.id && "ring-primary ring-2 ring-offset-2 ring-offset-background",
+              )}
+              onDragEnter={(event) => {
+                if (!canWrite || !onDropFiles || !hasDraggedFiles(event.dataTransfer)) {
+                  return;
+                }
+                event.preventDefault();
+                setDropTargetId(folder.id);
+              }}
+              onDragOver={(event) => {
+                if (!canWrite || !onDropFiles || !hasDraggedFiles(event.dataTransfer)) {
+                  return;
+                }
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "copy";
+              }}
+              onDragLeave={(event) => {
+                if (!canWrite) {
+                  return;
+                }
+                const relatedTarget = event.relatedTarget as Node | null;
+                if (relatedTarget && event.currentTarget.contains(relatedTarget)) {
+                  return;
+                }
+                setDropTargetId((current) => (current === folder.id ? null : current));
+              }}
+              onDrop={(event) => {
+                if (!canWrite || !onDropFiles || !hasDraggedFiles(event.dataTransfer)) {
+                  return;
+                }
+                event.preventDefault();
+                setDropTargetId(null);
+                const files = filesFromDataTransfer(event.dataTransfer);
+                if (files.length > 0) {
+                  onDropFiles(folder, files);
+                }
+              }}
+            >
               <CardHeader>
                 <div className="flex min-w-0 items-center gap-2">
                   <div className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
@@ -111,6 +171,12 @@ export function FoldersSection({
                 </div>
                 <span>{formatBytes(folder.total_size_bytes)}</span>
               </CardContent>
+              {dropTargetId === folder.id && (
+                <div className="bg-background/85 pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl px-3 text-center text-sm font-medium">
+                  <Upload className="text-primary size-5" aria-hidden="true" />
+                  <span className="max-w-full truncate">Drop into {folder.name}</span>
+                </div>
+              )}
             </Card>
           ))}
         </div>

@@ -53,6 +53,7 @@ import {
 } from "@/lib/api/file-manager";
 
 import type { FileManagerView } from "./data";
+import { FileDropSurface } from "./file-drop-surface";
 import { FileGridView } from "./file-grid-view";
 import { FileListView } from "./file-list-view";
 import { type FileManagerFilter, FileManagerToolbar } from "./file-manager-toolbar";
@@ -265,7 +266,7 @@ export function FileManager({ initialView }: FileManagerProps) {
     setPreviewTarget(file);
   };
 
-  const uploadFiles = async (files: File[]) => {
+  const uploadFiles = async (files: File[], targetFolderId: string | null = folderId) => {
     const pending: UploadState[] = files.map((file) => ({
       id: crypto.randomUUID(),
       name: file.name,
@@ -278,7 +279,7 @@ export function FileManager({ initialView }: FileManagerProps) {
       const file = files[index];
       const item = pending[index];
       try {
-        await uploadFileManagerFile(file, folderId, (percent) => {
+        await uploadFileManagerFile(file, targetFolderId, (percent) => {
           setUploads((current) =>
             current.map((upload) => (upload.id === item.id ? { ...upload, progress: percent } : upload)),
           );
@@ -333,294 +334,310 @@ export function FileManager({ initialView }: FileManagerProps) {
 
   const rootLabel = viewingOtherOwner ? ownerName : "My files";
   const breadcrumb = items?.breadcrumb ?? [];
+  const activeFolderName = breadcrumb.length > 0 ? breadcrumb[breadcrumb.length - 1].name : rootLabel;
   const folders = items?.folders ?? [];
   const files = items?.files ?? [];
   const isInitialLoading = isLoading && !items;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-col gap-1">
+    <FileDropSurface
+      enabled={canWrite}
+      label={`Drop files to upload to ${activeFolderName}`}
+      onFiles={(files) => void uploadFiles(files)}
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-3xl leading-none tracking-tight">
+                {viewingOtherOwner ? `${ownerName}'s files` : "My files"}
+              </h1>
+              {viewingOtherOwner && <Badge variant="secondary">Read-only</Badge>}
+            </div>
+            <p className="text-muted-foreground text-sm">Organize, share, and find workspace files.</p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl leading-none tracking-tight">
-              {viewingOtherOwner ? `${ownerName}'s files` : "My files"}
-            </h1>
-            {viewingOtherOwner && <Badge variant="secondary">Read-only</Badge>}
-          </div>
-          <p className="text-muted-foreground text-sm">Organize, share, and find workspace files.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isSuperadmin && (
-            <Select value={ownerId || "me"} onValueChange={handleOwnerChange}>
-              <SelectTrigger size="sm" className="w-44">
-                <SelectValue placeholder="My files" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="me">My files</SelectItem>
-                  {owners.map((owner) => (
-                    <SelectItem key={owner.id} value={owner.id}>
-                      {owner.username}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          )}
-          <Button variant="outline" onClick={() => setTrashOpen(true)}>
-            <Trash2 data-icon="inline-start" />
-            Trash
-          </Button>
-          {canWrite && (
-            <>
-              <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
-                <FolderPlus data-icon="inline-start" />
-                New folder
-              </Button>
-              <Button onClick={() => fileInputRef.current?.click()}>
-                <Upload data-icon="inline-start" />
-                Upload
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInput} />
-
-      {uploads.length > 0 && (
-        <div className="border-border/70 flex flex-col gap-2 rounded-xl border p-3">
-          {uploads.map((upload) => (
-            <div key={upload.id} className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="truncate">{upload.name}</span>
-                <span className={upload.status === "error" ? "text-destructive" : "text-muted-foreground"}>
-                  {upload.status === "error" ? upload.message : `${upload.progress}%`}
-                </span>
-              </div>
-              <Progress value={upload.progress} aria-label={`Upload progress for ${upload.name}`} />
-            </div>
-          ))}
-        </div>
-      )}
-
-      <FileManagerToolbar
-        query={query}
-        onQueryChange={handleQueryChange}
-        filter={filter}
-        onFilterChange={handleFilterChange}
-        sort={sort}
-        onSortChange={handleSortChange}
-      />
-
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            {breadcrumb.length > 0 ? (
-              <BreadcrumbLink asChild>
-                <button type="button" onClick={() => goToFolder(null)}>
-                  {rootLabel}
-                </button>
-              </BreadcrumbLink>
-            ) : (
-              <BreadcrumbPage>{rootLabel}</BreadcrumbPage>
+            {isSuperadmin && (
+              <Select value={ownerId || "me"} onValueChange={handleOwnerChange}>
+                <SelectTrigger size="sm" className="w-44">
+                  <SelectValue placeholder="My files" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="me">My files</SelectItem>
+                    {owners.map((owner) => (
+                      <SelectItem key={owner.id} value={owner.id}>
+                        {owner.username}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             )}
-          </BreadcrumbItem>
-          {breadcrumb.map((crumb, index) => (
-            <Fragment key={crumb.id ?? "root"}>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                {index === breadcrumb.length - 1 ? (
-                  <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
-                ) : (
-                  <BreadcrumbLink asChild>
-                    <button type="button" onClick={() => goToFolder(crumb.id)}>
-                      {crumb.name}
-                    </button>
-                  </BreadcrumbLink>
-                )}
-              </BreadcrumbItem>
-            </Fragment>
-          ))}
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      {error ? (
-        <Alert variant="destructive">
-          <CircleAlert />
-          <AlertTitle>Could not load files</AlertTitle>
-          <AlertDescription className="flex flex-col gap-3">
-            <span>{error}</span>
-            <Button type="button" size="sm" variant="outline" onClick={() => void loadItems()}>
-              Try again
+            <Button variant="outline" onClick={() => setTrashOpen(true)}>
+              <Trash2 data-icon="inline-start" />
+              Trash
             </Button>
-          </AlertDescription>
-        </Alert>
-      ) : isInitialLoading ? (
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {["folder-1", "folder-2", "folder-3", "folder-4"].map((key) => (
-              <Skeleton key={key} className="h-28 w-full" />
-            ))}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {["file-1", "file-2", "file-3", "file-4"].map((key) => (
-              <Skeleton key={key} className="h-52 w-full" />
-            ))}
+            {canWrite && (
+              <>
+                <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
+                  <FolderPlus data-icon="inline-start" />
+                  New folder
+                </Button>
+                <Button onClick={() => fileInputRef.current?.click()}>
+                  <Upload data-icon="inline-start" />
+                  Upload
+                </Button>
+              </>
+            )}
           </div>
         </div>
-      ) : (
-        <>
-          {folders.length > 0 && (
-            <FoldersSection
-              folders={folders}
-              canWrite={canWrite}
-              canDelete={canDelete}
-              canShare={canShare}
-              onOpen={openFolder}
-              onShare={(folder) => setShareTarget({ type: "folder", id: folder.id, name: folder.name })}
-              onRename={(folder) => setRenameTarget({ type: "folder", id: folder.id, name: folder.name })}
-              onTrash={(folder) => setDeleteTarget({ type: "folder", id: folder.id, name: folder.name })}
-            />
-          )}
 
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-medium">Files</h2>
-                <span className="text-muted-foreground text-sm">{items?.pagination.total ?? 0}</span>
+        <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInput} />
+
+        {uploads.length > 0 && (
+          <div className="border-border/70 flex flex-col gap-2 rounded-xl border p-3">
+            {uploads.map((upload) => (
+              <div key={upload.id} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate">{upload.name}</span>
+                  <span className={upload.status === "error" ? "text-destructive" : "text-muted-foreground"}>
+                    {upload.status === "error" ? upload.message : `${upload.progress}%`}
+                  </span>
+                </div>
+                <Progress value={upload.progress} aria-label={`Upload progress for ${upload.name}`} />
               </div>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                spacing={0}
-                value={view}
-                onValueChange={(value) => value && setView(value as FileManagerView)}
-                aria-label="File view"
-              >
-                <ToggleGroupItem value="grid" aria-label="Grid view">
-                  <Grid2X2 />
-                </ToggleGroupItem>
-                <ToggleGroupItem value="list" aria-label="List view">
-                  <List />
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-
-            {files.length === 0 ? (
-              <Empty className="min-h-48">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <FolderPlus />
-                  </EmptyMedia>
-                  <EmptyTitle>{hasFilters ? "No matches" : "No files yet"}</EmptyTitle>
-                  <EmptyDescription>
-                    {hasFilters
-                      ? "Try a different search term or filter."
-                      : folders.length > 0
-                        ? "Upload a file to this folder."
-                        : "Upload a file or create a folder to get started."}
-                  </EmptyDescription>
-                </EmptyHeader>
-                {canWrite && !hasFilters && (
-                  <EmptyContent>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
-                        <FolderPlus data-icon="inline-start" />
-                        New folder
-                      </Button>
-                      <Button onClick={() => fileInputRef.current?.click()}>
-                        <Upload data-icon="inline-start" />
-                        Upload
-                      </Button>
-                    </div>
-                  </EmptyContent>
-                )}
-              </Empty>
-            ) : view === "grid" ? (
-              <FileGridView
-                files={files}
-                canWrite={canWrite}
-                canDelete={canDelete}
-                canShare={canShare}
-                onPreview={handlePreview}
-                onToggleStar={handleToggleStar}
-                onDownload={handleDownload}
-                onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
-                onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
-                onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name })}
-              />
-            ) : (
-              <FileListView
-                files={files}
-                canWrite={canWrite}
-                canDelete={canDelete}
-                canShare={canShare}
-                onPreview={handlePreview}
-                onToggleStar={handleToggleStar}
-                onDownload={handleDownload}
-                onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
-                onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
-                onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name })}
-              />
-            )}
-
-            {items && items.pagination.total > files.length && limit < 200 && (
-              <div className="flex justify-center pt-2">
-                <Button type="button" variant="outline" onClick={() => setLimit((value) => Math.min(value + 100, 200))}>
-                  Load more
-                </Button>
-              </div>
-            )}
+            ))}
           </div>
-        </>
-      )}
+        )}
 
-      <NewFolderDialog open={newFolderOpen} onOpenChange={setNewFolderOpen} parentId={folderId} onCreated={refresh} />
-      <RenameDialog target={renameTarget} onOpenChange={(open) => !open && setRenameTarget(null)} onRenamed={refresh} />
-      <ShareDialog target={shareTarget} onOpenChange={(open) => !open && setShareTarget(null)} />
-      <FilePreviewDialog
-        target={
-          previewTarget
-            ? {
-                name: previewTarget.name,
-                contentType: previewTarget.content_type,
-                sizeBytes: previewTarget.size_bytes,
-              }
-            : null
-        }
-        onOpenChange={(open) => !open && setPreviewTarget(null)}
-        privateFileId={previewTarget?.id}
-        onDownload={previewTarget ? () => void handleDownload(previewTarget) : undefined}
-      />
-      <TrashSheet
-        open={trashOpen}
-        onOpenChange={setTrashOpen}
-        ownerId={ownerId || null}
-        readOnly={viewingOtherOwner}
-        onChanged={refresh}
-      />
+        <FileManagerToolbar
+          query={query}
+          onQueryChange={handleQueryChange}
+          filter={filter}
+          onFilterChange={handleFilterChange}
+          sort={sort}
+          onSortChange={handleSortChange}
+        />
 
-      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Move to trash?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget?.type === "folder"
-                ? `${deleteTarget.name} and everything inside it will be moved to trash.`
-                : `${deleteTarget?.name ?? "This file"} will be moved to trash.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={isDeleting} onClick={() => void handleTrashConfirm()}>
-              {isDeleting && <Spinner />}
-              Move to trash
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              {breadcrumb.length > 0 ? (
+                <BreadcrumbLink asChild>
+                  <button type="button" onClick={() => goToFolder(null)}>
+                    {rootLabel}
+                  </button>
+                </BreadcrumbLink>
+              ) : (
+                <BreadcrumbPage>{rootLabel}</BreadcrumbPage>
+              )}
+            </BreadcrumbItem>
+            {breadcrumb.map((crumb, index) => (
+              <Fragment key={crumb.id ?? "root"}>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  {index === breadcrumb.length - 1 ? (
+                    <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+                  ) : (
+                    <BreadcrumbLink asChild>
+                      <button type="button" onClick={() => goToFolder(crumb.id)}>
+                        {crumb.name}
+                      </button>
+                    </BreadcrumbLink>
+                  )}
+                </BreadcrumbItem>
+              </Fragment>
+            ))}
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        {error ? (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertTitle>Could not load files</AlertTitle>
+            <AlertDescription className="flex flex-col gap-3">
+              <span>{error}</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => void loadItems()}>
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : isInitialLoading ? (
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {["folder-1", "folder-2", "folder-3", "folder-4"].map((key) => (
+                <Skeleton key={key} className="h-28 w-full" />
+              ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {["file-1", "file-2", "file-3", "file-4"].map((key) => (
+                <Skeleton key={key} className="h-52 w-full" />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
+            {folders.length > 0 && (
+              <FoldersSection
+                folders={folders}
+                canWrite={canWrite}
+                canDelete={canDelete}
+                canShare={canShare}
+                onOpen={openFolder}
+                onShare={(folder) => setShareTarget({ type: "folder", id: folder.id, name: folder.name })}
+                onRename={(folder) => setRenameTarget({ type: "folder", id: folder.id, name: folder.name })}
+                onTrash={(folder) => setDeleteTarget({ type: "folder", id: folder.id, name: folder.name })}
+                onDropFiles={(folder, files) => void uploadFiles(files, folder.id)}
+              />
+            )}
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-medium">Files</h2>
+                  <span className="text-muted-foreground text-sm">{items?.pagination.total ?? 0}</span>
+                </div>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={view}
+                  onValueChange={(value) => value && setView(value as FileManagerView)}
+                  aria-label="File view"
+                >
+                  <ToggleGroupItem value="grid" aria-label="Grid view">
+                    <Grid2X2 />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="list" aria-label="List view">
+                    <List />
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+
+              {files.length === 0 ? (
+                <Empty className="min-h-48">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <FolderPlus />
+                    </EmptyMedia>
+                    <EmptyTitle>{hasFilters ? "No matches" : "No files yet"}</EmptyTitle>
+                    <EmptyDescription>
+                      {hasFilters
+                        ? "Try a different search term or filter."
+                        : folders.length > 0
+                          ? "Upload a file to this folder, or drag files here."
+                          : "Upload a file, drag files here, or create a folder to get started."}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  {canWrite && !hasFilters && (
+                    <EmptyContent>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
+                          <FolderPlus data-icon="inline-start" />
+                          New folder
+                        </Button>
+                        <Button onClick={() => fileInputRef.current?.click()}>
+                          <Upload data-icon="inline-start" />
+                          Upload
+                        </Button>
+                      </div>
+                    </EmptyContent>
+                  )}
+                </Empty>
+              ) : view === "grid" ? (
+                <FileGridView
+                  files={files}
+                  canWrite={canWrite}
+                  canDelete={canDelete}
+                  canShare={canShare}
+                  onPreview={handlePreview}
+                  onToggleStar={handleToggleStar}
+                  onDownload={handleDownload}
+                  onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
+                  onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
+                  onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name })}
+                />
+              ) : (
+                <FileListView
+                  files={files}
+                  canWrite={canWrite}
+                  canDelete={canDelete}
+                  canShare={canShare}
+                  onPreview={handlePreview}
+                  onToggleStar={handleToggleStar}
+                  onDownload={handleDownload}
+                  onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
+                  onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
+                  onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name })}
+                />
+              )}
+
+              {items && items.pagination.total > files.length && limit < 200 && (
+                <div className="flex justify-center pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setLimit((value) => Math.min(value + 100, 200))}
+                  >
+                    Load more
+                  </Button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        <NewFolderDialog open={newFolderOpen} onOpenChange={setNewFolderOpen} parentId={folderId} onCreated={refresh} />
+        <RenameDialog
+          target={renameTarget}
+          onOpenChange={(open) => !open && setRenameTarget(null)}
+          onRenamed={refresh}
+        />
+        <ShareDialog target={shareTarget} onOpenChange={(open) => !open && setShareTarget(null)} />
+        <FilePreviewDialog
+          target={
+            previewTarget
+              ? {
+                  name: previewTarget.name,
+                  contentType: previewTarget.content_type,
+                  sizeBytes: previewTarget.size_bytes,
+                }
+              : null
+          }
+          onOpenChange={(open) => !open && setPreviewTarget(null)}
+          privateFileId={previewTarget?.id}
+          onDownload={previewTarget ? () => void handleDownload(previewTarget) : undefined}
+        />
+        <TrashSheet
+          open={trashOpen}
+          onOpenChange={setTrashOpen}
+          ownerId={ownerId || null}
+          readOnly={viewingOtherOwner}
+          onChanged={refresh}
+        />
+
+        <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Move to trash?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {deleteTarget?.type === "folder"
+                  ? `${deleteTarget.name} and everything inside it will be moved to trash.`
+                  : `${deleteTarget?.name ?? "This file"} will be moved to trash.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction disabled={isDeleting} onClick={() => void handleTrashConfirm()}>
+                {isDeleting && <Spinner />}
+                Move to trash
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </FileDropSurface>
   );
 }
