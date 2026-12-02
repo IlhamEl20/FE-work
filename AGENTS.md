@@ -62,6 +62,7 @@ npm run format
 npm run check
 npm run check:fix
 npm run generate:presets
+npm audit                       # dependency vulnerability scan (optional local/CI check)
 ```
 
 There is currently no automated test command. Run build, lint, check, or other validation commands only when the user explicitly requests that validation.

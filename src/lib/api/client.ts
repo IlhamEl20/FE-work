@@ -67,6 +67,7 @@ const http = axios.create({
   timeout: 20_000,
   headers: {
     Accept: "application/json",
+    "X-Requested-With": "XMLHttpRequest",
   },
 });
 
