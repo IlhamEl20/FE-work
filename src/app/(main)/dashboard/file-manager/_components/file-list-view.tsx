@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FileManagerFile } from "@/lib/api/file-manager";
 
-import { fileIcons, fileKindFromName, formatBytes, formatRelativeDate, initialsFromName } from "./data";
+import { fileIcons, fileKindFromName, fileKindStyles, formatBytes, formatRelativeDate, initialsFromName } from "./data";
 import { FileActions } from "./file-actions";
 
 interface FileListViewProps {
@@ -52,13 +52,16 @@ export function FileListView({
         {files.map((file) => {
           const kind = fileKindFromName(file.name, file.content_type);
           const FileIcon = fileIcons[kind];
+          const style = fileKindStyles[kind];
           const owner = file.owner ?? "You";
 
           return (
             <TableRow key={file.id}>
               <TableCell className="pl-0">
                 <div className="flex min-w-0 items-center gap-3">
-                  <FileIcon className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
+                  <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", style.surface)}>
+                    <FileIcon className={cn("size-4", style.icon)} aria-hidden="true" />
+                  </span>
                   <Button
                     variant="link"
                     size="sm"

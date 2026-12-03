@@ -4,12 +4,14 @@ import { Fragment, useEffect, useState } from "react";
 
 import Link from "next/link";
 
+import { cn } from "cn";
 import { format } from "date-fns";
 import { CircleAlert, Download, Eye, Folder, Lock } from "lucide-react";
 
 import {
   fileIcons,
   fileKindFromName,
+  fileKindStyles,
   formatBytes,
   formatRelativeDate,
 } from "@/app/(main)/dashboard/file-manager/_components/data";
@@ -272,14 +274,15 @@ function PublicFileCard({
 }) {
   const kind = fileKindFromName(data.name, data.content_type);
   const FileIcon = fileIcons[kind];
+  const style = fileKindStyles[kind];
   const downloadUrl = data.download_url ? data.download_url : `/api/v1/public/shares/${token}/download`;
 
   return (
     <Card className="mx-auto w-full max-w-xl">
       <CardHeader>
         <div className="flex items-center gap-3">
-          <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-xl">
-            <FileIcon className="size-6" aria-hidden="true" />
+          <div className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl", style.surface)}>
+            <FileIcon className={cn("size-6", style.icon)} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <CardTitle className="truncate">{data.name}</CardTitle>
@@ -429,12 +432,13 @@ function PublicFileRow({
 }) {
   const kind = fileKindFromName(file.name, file.content_type);
   const FileIcon = fileIcons[kind];
+  const style = fileKindStyles[kind];
   const downloadUrl = file.download_url ?? `/api/v1/public/shares/${token}/files/${file.id}/download`;
 
   return (
     <li className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
-      <div className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-        <FileIcon className="size-4" aria-hidden="true" />
+      <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", style.surface)}>
+        <FileIcon className={cn("size-4", style.icon)} aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{file.name}</span>

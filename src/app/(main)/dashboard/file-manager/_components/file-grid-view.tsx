@@ -5,7 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { FileManagerFile } from "@/lib/api/file-manager";
 
-import { fileIcons, fileKindFromName, fileKindLabels, formatBytes, formatRelativeDate } from "./data";
+import {
+  fileExtension,
+  fileIcons,
+  fileKindFromName,
+  fileKindLabels,
+  fileKindStyles,
+  formatBytes,
+  formatRelativeDate,
+} from "./data";
 import { FileActions } from "./file-actions";
 
 interface FileGridViewProps {
@@ -38,12 +46,31 @@ export function FileGridView({
       {files.map((file) => {
         const kind = fileKindFromName(file.name, file.content_type);
         const FileIcon = fileIcons[kind];
+        const style = fileKindStyles[kind];
+        const extension = fileExtension(file.name);
 
         return (
           <Card key={file.id} size="sm" className="group/file">
             <CardContent>
-              <div className="bg-muted/50 relative flex h-36 items-center justify-center rounded-lg">
-                <FileIcon className="text-muted-foreground size-12" aria-hidden="true" />
+              <div
+                className={cn(
+                  "border-border/40 relative flex h-36 items-center justify-center overflow-hidden rounded-lg border",
+                  style.surface,
+                )}
+              >
+                <div className="bg-background/75 ring-border/50 flex size-20 items-center justify-center rounded-2xl shadow-sm ring-1 backdrop-blur-sm">
+                  <FileIcon className={cn("size-10", style.icon)} aria-hidden="true" />
+                </div>
+                {extension && (
+                  <span
+                    className={cn(
+                      "absolute top-2 left-2 max-w-20 truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-wide",
+                      style.badge,
+                    )}
+                  >
+                    {extension}
+                  </span>
+                )}
                 {canWrite && (
                   <Button
                     variant="secondary"
@@ -58,7 +85,7 @@ export function FileGridView({
                     <Star className={cn(file.starred && "fill-current")} />
                   </Button>
                 )}
-                <div className="text-muted-foreground absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 text-xs">
+                <div className="text-muted-foreground absolute inset-x-3 bottom-2 flex items-center justify-between gap-3 text-xs">
                   <span>{fileKindLabels[kind]}</span>
                   <span>{formatBytes(file.size_bytes)}</span>
                 </div>
