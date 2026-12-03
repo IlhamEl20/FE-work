@@ -85,3 +85,10 @@ export async function revokeUserSessions(id: string): Promise<void> {
     url: `/api/v1/users/${id}/revoke-sessions`,
   });
 }
+
+export async function resetUserMFA(id: string): Promise<void> {
+  await apiRequest<void>({
+    method: "POST",
+    url: `/api/v1/users/${id}/reset-mfa`,
+  });
+}

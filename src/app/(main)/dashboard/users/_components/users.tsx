@@ -27,7 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api/client";
 import type { Role } from "@/lib/api/roles";
-import { listAssignableRoles, listUsers, revokeUserSessions, type User } from "@/lib/api/users";
+import { listAssignableRoles, listUsers, resetUserMFA, revokeUserSessions, type User } from "@/lib/api/users";
 import { dataTableFeatures } from "@/lib/data-table-features";
 
 import { ResetPasswordDialog } from "./reset-password-dialog";
@@ -39,8 +39,9 @@ import { UsersTable } from "./users-table";
 type FormDialogState = { mode: "create" | "edit"; user: User | null } | null;
 
 export function Users() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, hasRole } = useAuth();
   const canManage = hasPermission("users.manage");
+  const canResetMFA = hasRole("superadmin");
 
   const [users, setUsers] = useState<User[]>([]);
   const [assignableRoles, setAssignableRoles] = useState<Role[]>([]);
@@ -58,6 +59,8 @@ export function Users() {
   const [detailsTarget, setDetailsTarget] = useState<User | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<User | null>(null);
   const [isRevoking, setIsRevoking] = useState(false);
+  const [resetMFATarget, setResetMFATarget] = useState<User | null>(null);
+  const [isResettingMFA, setIsResettingMFA] = useState(false);
 
   const refresh = useCallback(() => {
     setReloadKey((value) => value + 1);
@@ -121,12 +124,14 @@ export function Users() {
     () =>
       createUsersColumns({
         canManage,
+        canResetMFA,
         onView: setDetailsTarget,
         onEdit: (user) => setFormDialog({ mode: "edit", user }),
         onResetPassword: setResetTarget,
         onRevokeSessions: setRevokeTarget,
+        onResetMFA: setResetMFATarget,
       }),
-    [canManage],
+    [canManage, canResetMFA],
   );
 
   const table = useTable({
@@ -157,6 +162,23 @@ export function Users() {
       toast.error(cause instanceof ApiError ? cause.message : "Unable to revoke sessions.");
     } finally {
       setIsRevoking(false);
+    }
+  };
+
+  const handleResetMFA = async () => {
+    if (!resetMFATarget) {
+      return;
+    }
+    setIsResettingMFA(true);
+    try {
+      await resetUserMFA(resetMFATarget.id);
+      toast.success(`MFA reset for ${resetMFATarget.username}`);
+      setResetMFATarget(null);
+      refresh();
+    } catch (cause) {
+      toast.error(cause instanceof ApiError ? cause.message : "Unable to reset MFA.");
+    } finally {
+      setIsResettingMFA(false);
     }
   };
 
@@ -317,6 +339,24 @@ export function Users() {
             <AlertDialogAction disabled={isRevoking} onClick={() => void handleRevokeSessions()}>
               {isRevoking && <Spinner />}
               Revoke sessions
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={Boolean(resetMFATarget)} onOpenChange={(open) => !open && setResetMFATarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset MFA for this user?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {resetMFATarget?.username ?? "This user"} will lose two-factor authentication and all active sessions.
+              They must sign in again and can set up MFA from their profile.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isResettingMFA}>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={isResettingMFA} onClick={() => void handleResetMFA()}>
+              {isResettingMFA && <Spinner />}
+              Reset MFA
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

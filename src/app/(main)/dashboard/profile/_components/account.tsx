@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getInitials } from "@/lib/utils";
 
 import { formatLastLogin, formatUserDate } from "../../users/_components/data";
+import { MFACard } from "./mfa-card";
 
 export function Account() {
   const { user } = useAuth();
@@ -112,6 +113,7 @@ export function Account() {
           </div>
         </CardContent>
       </Card>
+      <MFACard />
     </div>
   );
 }

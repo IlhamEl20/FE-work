@@ -8,6 +8,7 @@ import {
   type AuthUser,
   getAccessToken,
   getCurrentUser,
+  type LoginOutcome,
   login as loginRequest,
   logout as logoutRequest,
   refreshSession,
@@ -19,7 +20,7 @@ interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
   error: string | null;
-  login: (identifier: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<LoginOutcome>;
   logout: () => Promise<void>;
   retry: () => void;
   hasPermission: (permission: string) => boolean;
@@ -87,10 +88,13 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (identifier: string, password: string) => {
-    const nextUser = await loginRequest(identifier, password);
-    setUser(nextUser);
-    setError(null);
-    setStatus("authenticated");
+    const outcome = await loginRequest(identifier, password);
+    if (outcome.status === "authenticated") {
+      setUser(outcome.user);
+      setError(null);
+      setStatus("authenticated");
+    }
+    return outcome;
   }, []);
 
   const logout = useCallback(async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { KeyRound, LogOut, MoreHorizontal, Pencil, UserRound } from "lucide-react";
+import { KeyRound, LogOut, MoreHorizontal, Pencil, ShieldOff, UserRound } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -22,10 +22,12 @@ import { formatLastLogin, formatUserDate, orderedRoles, statusFor, statusMeta } 
 
 interface UsersColumnOptions {
   canManage: boolean;
+  canResetMFA: boolean;
   onView: (user: User) => void;
   onEdit: (user: User) => void;
   onResetPassword: (user: User) => void;
   onRevokeSessions: (user: User) => void;
+  onResetMFA: (user: User) => void;
 }
 
 function StatusBadge({ user }: { user: User }) {
@@ -63,10 +65,12 @@ function RolesCell({ user }: { user: User }) {
 
 export function createUsersColumns({
   canManage,
+  canResetMFA,
   onView,
   onEdit,
   onResetPassword,
   onRevokeSessions,
+  onResetMFA,
 }: UsersColumnOptions): ColumnDef<DataTableFeatures, User>[] {
   return [
     {
@@ -142,6 +146,12 @@ export function createUsersColumns({
                       <KeyRound />
                       Reset password
                     </DropdownMenuItem>
+                    {canResetMFA && (
+                      <DropdownMenuItem variant="destructive" onSelect={() => onResetMFA(row.original)}>
+                        <ShieldOff />
+                        Reset MFA
+                      </DropdownMenuItem>
+                    )}
                   </>
                 )}
               </DropdownMenuGroup>

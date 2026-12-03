@@ -17,6 +17,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { DASHBOARD_PATH } from "@/config/api-config";
 import { ApiError, login } from "@/lib/api/client";
 
+import { MFAForm } from "./mfa-form";
+
 const formSchema = z.object({
   identifier: z.string().trim().min(1, { message: "Enter your username or email." }),
   password: z.string().min(1, { message: "Enter your password." }),
@@ -28,6 +30,7 @@ export function LoginForm() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState<{ token: string; expiresIn: number } | null>(null);
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(formSchema),
@@ -42,7 +45,11 @@ export function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      await login(values.identifier, values.password);
+      const outcome = await login(values.identifier, values.password);
+      if (outcome.status === "mfa_required") {
+        setMfaChallenge({ token: outcome.challengeToken, expiresIn: outcome.expiresIn });
+        return;
+      }
       router.replace(DASHBOARD_PATH);
     } catch (cause) {
       setServerError(cause instanceof ApiError ? cause.message : "Unable to sign in. Try again.");
@@ -50,6 +57,18 @@ export function LoginForm() {
       setIsSubmitting(false);
     }
   };
+
+  if (mfaChallenge) {
+    return (
+      <MFAForm
+        challengeToken={mfaChallenge.token}
+        expiresIn={mfaChallenge.expiresIn}
+        onBack={() => {
+          setMfaChallenge(null);
+        }}
+      />
+    );
+  }
 
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">

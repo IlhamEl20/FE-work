@@ -39,6 +39,18 @@ interface AuthPayload {
   };
 }
 
+interface MFARequiredPayload {
+  data: {
+    mfa_required: true;
+    challenge_token: string;
+    expires_in: number;
+  };
+}
+
+export type LoginOutcome =
+  | { status: "authenticated"; user: AuthUser }
+  | { status: "mfa_required"; challengeToken: string; expiresIn: number };
+
 interface ApiErrorPayload {
   error?: {
     code?: string;
@@ -163,11 +175,31 @@ function readAuthPayload(payload: AuthPayload | null | undefined): AuthUser {
   return normalizeUser(payload.data.user);
 }
 
-export async function login(identifier: string, password: string): Promise<AuthUser> {
+export async function login(identifier: string, password: string): Promise<LoginOutcome> {
   try {
-    const response = await http.post<AuthPayload>("/api/v1/auth/login", {
+    const response = await http.post<AuthPayload | MFARequiredPayload>("/api/v1/auth/login", {
       username: identifier,
       password,
+    });
+    const payload = response.data;
+    if ("mfa_required" in payload.data) {
+      return {
+        status: "mfa_required",
+        challengeToken: payload.data.challenge_token,
+        expiresIn: payload.data.expires_in,
+      };
+    }
+    return { status: "authenticated", user: readAuthPayload(payload as AuthPayload) };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function completeMFA(challengeToken: string, code: string): Promise<AuthUser> {
+  try {
+    const response = await http.post<AuthPayload>("/api/v1/auth/mfa/challenge", {
+      challenge_token: challengeToken,
+      code,
     });
     return readAuthPayload(response.data);
   } catch (error) {

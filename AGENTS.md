@@ -80,7 +80,7 @@ Keep feature code close to the route that owns it.
 - HTTP clients and typed API functions: `src/lib/api/`
 - Theme presets: `src/styles/presets/`
 
-Auth uses an in-memory access token with refresh cookie rotation in `src/lib/api/client.ts`. File manager requests use `apiRequest` from the same module. Public share requests use `src/lib/api/public-share.ts` so a password challenge never triggers auth refresh. Do not call `fetch` directly for API requests; use the existing axios clients.
+Auth uses an in-memory access token with refresh cookie rotation in `src/lib/api/client.ts`. Login may return `mfa_required`; complete it through `POST /auth/mfa/challenge` before navigating to the dashboard. Profile MFA management lives in `src/lib/api/mfa.ts` and `src/app/(main)/dashboard/profile/_components/mfa-card.tsx`. File manager requests use `apiRequest` from the same module. Public share requests use `src/lib/api/public-share.ts` so a password challenge never triggers auth refresh. Do not call `fetch` directly for API requests; use the existing axios clients.
 
 Keep a component inside its route until it is reused by another feature. Do not move screen-specific code into a shared directory preemptively.
 
