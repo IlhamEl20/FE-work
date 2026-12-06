@@ -2,6 +2,7 @@ import axios from "axios";
 
 import { API_BASE_URL } from "@/config/api-config";
 
+import { normalizePublicShare } from "../public-share-normalize";
 import type { PublicShareData } from "./file-manager";
 
 interface ApiErrorPayload {
@@ -71,7 +72,7 @@ export async function getPublicShare(
         signal,
       },
     );
-    return response.data.data;
+    return normalizePublicShare(response.data.data);
   } catch (error) {
     throw toPublicShareError(error);
   }

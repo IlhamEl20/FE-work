@@ -361,6 +361,10 @@ function PublicFolderView({
   onNavigate: (id: string | null) => void;
   onPreview: (target: FilePreviewTarget) => void;
 }) {
+  const breadcrumb = data.breadcrumb ?? [];
+  const folders = data.folders ?? [];
+  const files = data.files ?? [];
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -371,14 +375,14 @@ function PublicFolderView({
         </p>
       </div>
 
-      {data.breadcrumb.length > 0 && (
+      {breadcrumb.length > 0 && (
         <Breadcrumb>
           <BreadcrumbList>
-            {data.breadcrumb.map((crumb, index) => (
+            {breadcrumb.map((crumb, index) => (
               <Fragment key={crumb.id ?? "root"}>
                 {index > 0 && <BreadcrumbSeparator />}
                 <BreadcrumbItem>
-                  {index === data.breadcrumb.length - 1 ? (
+                  {index === breadcrumb.length - 1 ? (
                     <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink asChild>
@@ -394,13 +398,13 @@ function PublicFolderView({
         </Breadcrumb>
       )}
 
-      {data.folders.length > 0 && (
+      {folders.length > 0 && (
         <section className="flex flex-col gap-2" aria-labelledby="shared-folders">
           <h2 className="text-lg font-medium" id="shared-folders">
             Folders
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {data.folders.map((folder) => (
+            {folders.map((folder) => (
               <button
                 key={folder.id}
                 type="button"
@@ -426,7 +430,7 @@ function PublicFolderView({
         <h2 className="text-lg font-medium" id="shared-files">
           Files
         </h2>
-        {data.files.length === 0 ? (
+        {files.length === 0 ? (
           <Empty className="min-h-40">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -438,7 +442,7 @@ function PublicFolderView({
           </Empty>
         ) : (
           <ul className="divide-border/70 divide-y rounded-xl border">
-            {data.files.map((file) => (
+            {files.map((file) => (
               <PublicFileRow key={file.id} file={file} token={token} onPreview={onPreview} />
             ))}
           </ul>
