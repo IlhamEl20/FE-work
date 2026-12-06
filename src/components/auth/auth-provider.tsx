@@ -20,7 +20,7 @@ interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
   error: string | null;
-  login: (identifier: string, password: string) => Promise<LoginOutcome>;
+  login: (identifier: string, password: string, capToken: string) => Promise<LoginOutcome>;
   logout: () => Promise<void>;
   retry: () => void;
   hasPermission: (permission: string) => boolean;
@@ -87,8 +87,8 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
   }, []);
 
-  const login = useCallback(async (identifier: string, password: string) => {
-    const outcome = await loginRequest(identifier, password);
+  const login = useCallback(async (identifier: string, password: string, capToken: string) => {
+    const outcome = await loginRequest(identifier, password, capToken);
     if (outcome.status === "authenticated") {
       setUser(outcome.user);
       setError(null);

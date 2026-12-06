@@ -15,6 +15,7 @@ import {
   formatBytes,
   formatRelativeDate,
 } from "@/app/(main)/dashboard/file-manager/_components/data";
+import { CapWidget } from "@/components/cap-widget";
 import { FilePreviewDialog, type FilePreviewTarget } from "@/components/file-preview-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -44,9 +45,10 @@ import { getPublicShare, PublicShareError, unlockPublicShare } from "@/lib/api/p
 
 interface PublicShareViewProps {
   token: string;
+  capEndpoint: string | null;
 }
 
-export function PublicShareView({ token }: PublicShareViewProps) {
+export function PublicShareView({ token, capEndpoint }: PublicShareViewProps) {
   const [data, setData] = useState<PublicShareData | null>(null);
   const [parentId, setParentId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,6 +60,8 @@ export function PublicShareView({ token }: PublicShareViewProps) {
   const [notFound, setNotFound] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [previewTarget, setPreviewTarget] = useState<FilePreviewTarget | null>(null);
+  const [capToken, setCapToken] = useState<string | null>(null);
+  const [capResetKey, setCapResetKey] = useState(0);
 
   useEffect(() => {
     // Read the counter so the effect reruns after an unlock or retry.
@@ -120,16 +124,30 @@ export function PublicShareView({ token }: PublicShareViewProps) {
     }
   };
 
+  const resetCaptcha = () => {
+    setCapToken(null);
+    setCapResetKey((value) => value + 1);
+  };
+
   const handleUnlock = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!capEndpoint) {
+      setUnlockError("CAPTCHA belum dikonfigurasi. Hubungi pemilik share link.");
+      return;
+    }
+    if (!capToken) {
+      setUnlockError("Selesaikan CAPTCHA sebelum membuka share link.");
+      return;
+    }
     setUnlockError(null);
     setIsUnlocking(true);
     try {
-      await unlockPublicShare(token, password);
+      await unlockPublicShare(token, password, capToken);
       setPassword("");
       setRetryKey((value) => value + 1);
     } catch (cause) {
       setUnlockError(cause instanceof PublicShareError ? cause.message : "Unable to unlock this share link.");
+      resetCaptcha();
     } finally {
       setIsUnlocking(false);
     }
@@ -197,7 +215,16 @@ export function PublicShareView({ token }: PublicShareViewProps) {
                   />
                 </Field>
               </FieldGroup>
-              <Button type="submit" disabled={isUnlocking}>
+              {capEndpoint ? (
+                <CapWidget key={capResetKey} endpoint={capEndpoint} onToken={setCapToken} />
+              ) : (
+                <Alert variant="destructive">
+                  <CircleAlert />
+                  <AlertTitle>CAPTCHA belum dikonfigurasi</AlertTitle>
+                  <AlertDescription>Set CAP_URL dan CAP_SITE_KEY pada build frontend.</AlertDescription>
+                </Alert>
+              )}
+              <Button type="submit" disabled={isUnlocking || !capEndpoint || !capToken}>
                 {isUnlocking && <Spinner />}
                 Unlock
               </Button>

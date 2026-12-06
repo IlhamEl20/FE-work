@@ -109,11 +109,12 @@ export async function fetchPublicShareFileContent(
 export async function unlockPublicShare(
   token: string,
   password: string,
+  capToken: string,
 ): Promise<{ access_token: string; expires_in: number }> {
   try {
     const response = await publicHttp.post<{ data: { access_token: string; expires_in: number } }>(
       `/api/v1/public/shares/${encodeURIComponent(token)}/unlock`,
-      { password },
+      { password, "cap-token": capToken },
     );
     return response.data.data;
   } catch (error) {

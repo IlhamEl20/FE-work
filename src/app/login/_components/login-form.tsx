@@ -9,6 +9,7 @@ import { CircleAlert } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { CapWidget } from "@/components/cap-widget";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -26,11 +27,17 @@ const formSchema = z.object({
 
 type LoginValues = z.infer<typeof formSchema>;
 
-export function LoginForm() {
+interface LoginFormProps {
+  capEndpoint: string | null;
+}
+
+export function LoginForm({ capEndpoint }: LoginFormProps) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState<{ token: string; expiresIn: number } | null>(null);
+  const [capToken, setCapToken] = useState<string | null>(null);
+  const [capResetKey, setCapResetKey] = useState(0);
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(formSchema),
@@ -40,12 +47,25 @@ export function LoginForm() {
     },
   });
 
+  const resetCaptcha = () => {
+    setCapToken(null);
+    setCapResetKey((value) => value + 1);
+  };
+
   const onSubmit = async (values: LoginValues) => {
     setServerError(null);
+    if (!capEndpoint) {
+      setServerError("CAPTCHA belum dikonfigurasi. Hubungi administrator.");
+      return;
+    }
+    if (!capToken) {
+      setServerError("Selesaikan CAPTCHA sebelum masuk.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
-      const outcome = await login(values.identifier, values.password);
+      const outcome = await login(values.identifier, values.password, capToken);
       if (outcome.status === "mfa_required") {
         setMfaChallenge({ token: outcome.challengeToken, expiresIn: outcome.expiresIn });
         return;
@@ -53,6 +73,7 @@ export function LoginForm() {
       router.replace(DASHBOARD_PATH);
     } catch (cause) {
       setServerError(cause instanceof ApiError ? cause.message : "Unable to sign in. Try again.");
+      resetCaptcha();
     } finally {
       setIsSubmitting(false);
     }
@@ -65,6 +86,7 @@ export function LoginForm() {
         expiresIn={mfaChallenge.expiresIn}
         onBack={() => {
           setMfaChallenge(null);
+          resetCaptcha();
         }}
       />
     );
@@ -120,7 +142,16 @@ export function LoginForm() {
           )}
         />
       </FieldGroup>
-      <Button className="w-full" type="submit" disabled={isSubmitting}>
+      {capEndpoint ? (
+        <CapWidget key={capResetKey} endpoint={capEndpoint} onToken={setCapToken} />
+      ) : (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>CAPTCHA belum dikonfigurasi</AlertTitle>
+          <AlertDescription>Set CAP_URL dan CAP_SITE_KEY pada build frontend.</AlertDescription>
+        </Alert>
+      )}
+      <Button className="w-full" type="submit" disabled={isSubmitting || !capEndpoint || !capToken}>
         {isSubmitting && <Spinner />}
         {isSubmitting ? "Signing in..." : "Sign in"}
       </Button>

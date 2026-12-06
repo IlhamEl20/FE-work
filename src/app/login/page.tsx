@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
+import { getCapEndpoint } from "@/config/cap-config";
 
 import { LoginForm } from "./_components/login-form";
 import { LoginGate } from "./_components/login-gate";
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
+  const capEndpoint = getCapEndpoint();
   return (
     <LoginGate>
       <main className="bg-background grid min-h-dvh lg:grid-cols-2">
@@ -52,7 +54,7 @@ export default function LoginPage() {
               <p className="text-muted-foreground text-sm">Enter your username or email and password.</p>
             </div>
             <div className="mt-6">
-              <LoginForm />
+              <LoginForm capEndpoint={capEndpoint} />
             </div>
           </div>
         </section>

@@ -175,11 +175,12 @@ function readAuthPayload(payload: AuthPayload | null | undefined): AuthUser {
   return normalizeUser(payload.data.user);
 }
 
-export async function login(identifier: string, password: string): Promise<LoginOutcome> {
+export async function login(identifier: string, password: string, capToken: string): Promise<LoginOutcome> {
   try {
     const response = await http.post<AuthPayload | MFARequiredPayload>("/api/v1/auth/login", {
       username: identifier,
       password,
+      "cap-token": capToken,
     });
     const payload = response.data;
     if ("mfa_required" in payload.data) {

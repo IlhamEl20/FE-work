@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
+import { getCapEndpoint } from "@/config/cap-config";
 
 import { PublicShareView } from "./_components/public-share";
 
@@ -19,5 +20,5 @@ interface PageProps {
 
 export default async function Page({ params }: PageProps) {
   const { token } = await params;
-  return <PublicShareView token={token} />;
+  return <PublicShareView token={token} capEndpoint={getCapEndpoint()} />;
 }
