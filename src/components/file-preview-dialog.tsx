@@ -162,6 +162,7 @@ export function FilePreviewDialog({
   const [text, setText] = useState("");
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const [isVideoBuffering, setIsVideoBuffering] = useState(false);
   const [officeBuffer, setOfficeBuffer] = useState<ArrayBuffer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -188,6 +189,7 @@ export function FilePreviewDialog({
       setMediaUrl(null);
       setMediaError(null);
       setOfficeBuffer(null);
+      setIsVideoBuffering(false);
       return;
     }
 
@@ -200,6 +202,7 @@ export function FilePreviewDialog({
     setMediaUrl(null);
     setMediaError(null);
     setOfficeBuffer(null);
+    setIsVideoBuffering(false);
 
     const load = async () => {
       try {
@@ -341,15 +344,31 @@ export function FilePreviewDialog({
                 }}
               />
             ) : mediaUrl ? (
-              // biome-ignore lint/a11y/useMediaCaption: uploaded media has no caption track.
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                src={mediaUrl}
-                onError={() => setMediaError("This video format is not supported by your browser.")}
-                className="max-h-[65vh] w-full rounded-md border bg-black"
-              />
+              <div className="relative w-full">
+                {/* biome-ignore lint/a11y/useMediaCaption: uploaded media has no caption track. */}
+                <video
+                  controls
+                  playsInline
+                  preload="auto"
+                  src={mediaUrl}
+                  onCanPlay={() => setIsVideoBuffering(false)}
+                  onPlaying={() => setIsVideoBuffering(false)}
+                  onWaiting={() => setIsVideoBuffering(true)}
+                  onSeeking={() => setIsVideoBuffering(true)}
+                  onSeeked={() => setIsVideoBuffering(false)}
+                  onStalled={() => setIsVideoBuffering(true)}
+                  onError={() => setMediaError("This video format is not supported by your browser.")}
+                  className="max-h-[65vh] w-full rounded-md border bg-black"
+                />
+                {isVideoBuffering && (
+                  <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+                    <div className="bg-background/90 text-foreground ring-border/60 flex items-center gap-2 rounded-full px-3 py-1.5 text-xs shadow-sm ring-1 backdrop-blur">
+                      <Spinner className="size-3.5" />
+                      Buffering...
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <UnsupportedNotice tooLarge={false} />
             )
