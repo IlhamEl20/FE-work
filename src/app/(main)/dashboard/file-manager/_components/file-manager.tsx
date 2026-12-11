@@ -52,7 +52,7 @@ import {
   uploadFileManagerFile,
 } from "@/lib/api/file-manager";
 
-import type { FileManagerView } from "./data";
+import { type FileManagerView, formatTransferRate } from "./data";
 import { FileDropSurface } from "./file-drop-surface";
 import { FileGridView } from "./file-grid-view";
 import { FileListView } from "./file-list-view";
@@ -77,8 +77,19 @@ interface UploadState {
   id: string;
   name: string;
   progress: number;
+  bytesPerSecond: number;
   status: "uploading" | "done" | "error";
   message?: string;
+}
+
+function uploadStatusLabel(upload: UploadState): string {
+  if (upload.status === "error") {
+    return upload.message ?? "Upload failed.";
+  }
+  if (upload.status === "done") {
+    return "Done";
+  }
+  return `${upload.progress}% | ${formatTransferRate(upload.bytesPerSecond)}`;
 }
 
 export function FileManager({ initialView }: FileManagerProps) {
@@ -271,6 +282,7 @@ export function FileManager({ initialView }: FileManagerProps) {
       id: crypto.randomUUID(),
       name: file.name,
       progress: 0,
+      bytesPerSecond: 0,
       status: "uploading",
     }));
     setUploads((current) => [...pending, ...current]);
@@ -279,9 +291,13 @@ export function FileManager({ initialView }: FileManagerProps) {
       const file = files[index];
       const item = pending[index];
       try {
-        await uploadFileManagerFile(file, targetFolderId, (percent) => {
+        await uploadFileManagerFile(file, targetFolderId, (progress) => {
           setUploads((current) =>
-            current.map((upload) => (upload.id === item.id ? { ...upload, progress: percent } : upload)),
+            current.map((upload) =>
+              upload.id === item.id
+                ? { ...upload, progress: progress.percent, bytesPerSecond: progress.bytesPerSecond }
+                : upload,
+            ),
           );
         });
         setUploads((current) =>
@@ -402,7 +418,7 @@ export function FileManager({ initialView }: FileManagerProps) {
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span className="truncate">{upload.name}</span>
                   <span className={upload.status === "error" ? "text-destructive" : "text-muted-foreground"}>
-                    {upload.status === "error" ? upload.message : `${upload.progress}%`}
+                    {uploadStatusLabel(upload)}
                   </span>
                 </div>
                 <Progress value={upload.progress} aria-label={`Upload progress for ${upload.name}`} />

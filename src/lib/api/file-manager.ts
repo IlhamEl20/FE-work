@@ -191,23 +191,47 @@ export async function trashFileManagerFolder(id: string): Promise<void> {
   await apiRequest<void>({ method: "DELETE", url: `/api/v1/file-manager/folders/${id}` });
 }
 
+export interface UploadProgress {
+  percent: number;
+  bytesPerSecond: number;
+}
+
 export async function uploadFileManagerFile(
   file: File,
   folderId?: string | null,
-  onProgress?: (percent: number) => void,
+  onProgress?: (progress: UploadProgress) => void,
 ): Promise<FileManagerFile> {
   const data = new FormData();
   data.append("file", file);
   if (folderId) data.append("folder_id", folderId);
 
+  let lastLoaded = 0;
+  let lastTime = performance.now();
+  let smoothedRate = 0;
+
   const payload = await apiRequest<{ data: FileManagerFile }>({
     method: "POST",
     url: "/api/v1/file-manager/files",
     data,
+    timeout: 2 * 60_000,
     onUploadProgress: (event) => {
-      if (onProgress && event.total) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
+      if (!onProgress || !event.total) {
+        return;
       }
+      const now = performance.now();
+      const elapsed = (now - lastTime) / 1000;
+      const delta = Math.max(event.loaded - lastLoaded, 0);
+      let bytesPerSecond = event.rate ?? 0;
+      if (bytesPerSecond <= 0 && elapsed > 0) {
+        bytesPerSecond = delta / elapsed;
+      }
+      smoothedRate = smoothedRate > 0 ? smoothedRate * 0.7 + bytesPerSecond * 0.3 : bytesPerSecond;
+      lastLoaded = event.loaded;
+      lastTime = now;
+      onProgress({
+        percent: Math.round((event.loaded / event.total) * 100),
+        bytesPerSecond: smoothedRate,
+      });
     },
   });
   return payload.data;
