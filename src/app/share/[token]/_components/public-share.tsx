@@ -1,12 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import Link from "next/link";
 
 import { cn } from "cn";
 import { format } from "date-fns";
-import { CircleAlert, Download, Eye, Folder, Lock } from "lucide-react";
+import { CircleAlert, Download, Eye, Folder, Lock, Upload } from "lucide-react";
 
 import {
   fileIcons,
@@ -14,6 +14,7 @@ import {
   fileKindStyles,
   formatBytes,
   formatRelativeDate,
+  formatTransferRate,
 } from "@/app/(main)/dashboard/file-manager/_components/data";
 import { CapWidget } from "@/components/cap-widget";
 import { FilePreviewDialog, type FilePreviewTarget } from "@/components/file-preview-dialog";
@@ -31,6 +32,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { APP_CONFIG } from "@/config/app-config";
@@ -41,7 +43,7 @@ import {
   type PublicShareFolder,
   resolveApiUrl,
 } from "@/lib/api/file-manager";
-import { getPublicShare, PublicShareError, unlockPublicShare } from "@/lib/api/public-share";
+import { getPublicShare, PublicShareError, unlockPublicShare, uploadPublicShareFile } from "@/lib/api/public-share";
 
 interface PublicShareViewProps {
   token: string;
@@ -144,6 +146,8 @@ export function PublicShareView({ token, capEndpoint }: PublicShareViewProps) {
     try {
       await unlockPublicShare(token, password, capToken);
       setPassword("");
+      setCapToken(null);
+      setCapResetKey((value) => value + 1);
       setRetryKey((value) => value + 1);
     } catch (cause) {
       setUnlockError(cause instanceof PublicShareError ? cause.message : "Unable to unlock this share link.");
@@ -241,10 +245,16 @@ export function PublicShareView({ token, capEndpoint }: PublicShareViewProps) {
         ) : data?.type === "folder" ? (
           <PublicFolderView
             data={data}
+            token={token}
+            parentId={parentId}
             onOpenFolder={setParentId}
             onNavigate={setParentId}
             onPreview={setPreviewTarget}
-            token={token}
+            onUploaded={() => setRetryKey((value) => value + 1)}
+            onPasswordRequired={() => {
+              setNeedsPassword(true);
+              setData(null);
+            }}
           />
         ) : (
           <UnavailableState
@@ -351,29 +361,110 @@ function PublicFileCard({
 function PublicFolderView({
   data,
   token,
+  parentId,
   onOpenFolder,
   onNavigate,
   onPreview,
+  onUploaded,
+  onPasswordRequired,
 }: {
   data: PublicShareFolder;
   token: string;
+  parentId: string | null;
   onOpenFolder: (id: string) => void;
   onNavigate: (id: string | null) => void;
   onPreview: (target: FilePreviewTarget) => void;
+  onUploaded: () => void;
+  onPasswordRequired: () => void;
 }) {
   const breadcrumb = data.breadcrumb ?? [];
   const folders = data.folders ?? [];
   const files = data.files ?? [];
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingName, setUploadingName] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadSpeed, setUploadSpeed] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || uploadingName) {
+      return;
+    }
+    setUploadError(null);
+    setUploadingName(file.name);
+    setUploadProgress(0);
+    setUploadSpeed(0);
+    try {
+      await uploadPublicShareFile(token, file, parentId, (progress) => {
+        setUploadProgress(progress.percent);
+        setUploadSpeed(progress.bytesPerSecond);
+      });
+      onUploaded();
+    } catch (cause) {
+      if (cause instanceof PublicShareError && cause.code === "SHARE_PASSWORD_REQUIRED") {
+        onPasswordRequired();
+        return;
+      }
+      setUploadError(cause instanceof PublicShareError ? cause.message : "Upload failed. Try again.");
+    } finally {
+      setUploadingName(null);
+      setUploadProgress(0);
+      setUploadSpeed(0);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
-        <p className="text-muted-foreground text-sm">
-          Shared by {data.owner}
-          {data.expires_at ? ` · Link expires ${format(new Date(data.expires_at), "MMM d, yyyy")}` : ""}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
+          <p className="text-muted-foreground text-sm">
+            Shared by {data.owner}
+            {data.expires_at ? ` A� Link expires ${format(new Date(data.expires_at), "MMM d, yyyy")}` : ""}
+          </p>
+        </div>
+        {data.allow_upload && (
+          <div className="flex flex-col items-end gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={uploadingName !== null}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {uploadingName ? <Spinner /> : <Upload data-icon="inline-start" />}
+              Upload file
+            </Button>
+            <span className="text-muted-foreground text-xs">
+              Max {data.upload_max_mb ?? 10} MB per file · {data.upload_total_mb ?? 100} MB total
+            </span>
+          </div>
+        )}
       </div>
+
+      <input ref={fileInputRef} type="file" className="hidden" onChange={(event) => void handleUpload(event)} />
+
+      {uploadingName && (
+        <div className="flex flex-col gap-1 rounded-lg border p-3">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="truncate">Uploading {uploadingName}</span>
+            <span className="text-muted-foreground tabular-nums">
+              {uploadProgress}% | {formatTransferRate(uploadSpeed)}
+            </span>
+          </div>
+          <Progress value={uploadProgress} aria-label={`Upload progress for ${uploadingName}`} />
+        </div>
+      )}
+
+      {uploadError && (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>Upload failed</AlertTitle>
+          <AlertDescription>{uploadError}</AlertDescription>
+        </Alert>
+      )}
 
       {breadcrumb.length > 0 && (
         <Breadcrumb>

@@ -100,6 +100,9 @@ export interface FileManagerShare {
   target_name?: string;
   share_url?: string;
   has_password: boolean;
+  allow_upload: boolean;
+  upload_max_mb?: number;
+  upload_total_mb?: number;
   expires_at: string | null;
   created_at: string;
 }
@@ -107,6 +110,7 @@ export interface FileManagerShare {
 export interface ShareInput {
   password?: string;
   expires_in_days?: number;
+  allow_upload?: boolean;
 }
 
 export interface PublicShareFile {
@@ -126,9 +130,12 @@ export interface PublicShareFolder {
   owner: string;
   expires_at: string | null;
   requires_password: boolean;
-  breadcrumb: FileManagerBreadcrumb[];
-  folders: FileManagerFolder[];
-  files: FileManagerFile[];
+  allow_upload?: boolean;
+  upload_max_mb?: number;
+  upload_total_mb?: number;
+  breadcrumb?: FileManagerBreadcrumb[];
+  folders?: FileManagerFolder[];
+  files?: FileManagerFile[];
   pagination: FileManagerPagination;
 }
 
@@ -196,6 +203,38 @@ export interface UploadProgress {
   bytesPerSecond: number;
 }
 
+interface UploadProgressEvent {
+  loaded: number;
+  total?: number;
+  rate?: number;
+}
+
+export function createUploadProgressHandler(onProgress?: (progress: UploadProgress) => void) {
+  let lastLoaded = 0;
+  let lastTime = performance.now();
+  let smoothedRate = 0;
+
+  return (event: UploadProgressEvent) => {
+    if (!onProgress || !event.total) {
+      return;
+    }
+    const now = performance.now();
+    const elapsed = (now - lastTime) / 1000;
+    const delta = Math.max(event.loaded - lastLoaded, 0);
+    let bytesPerSecond = event.rate ?? 0;
+    if (bytesPerSecond <= 0 && elapsed > 0) {
+      bytesPerSecond = delta / elapsed;
+    }
+    smoothedRate = smoothedRate > 0 ? smoothedRate * 0.7 + bytesPerSecond * 0.3 : bytesPerSecond;
+    lastLoaded = event.loaded;
+    lastTime = now;
+    onProgress({
+      percent: Math.round((event.loaded / event.total) * 100),
+      bytesPerSecond: smoothedRate,
+    });
+  };
+}
+
 export async function uploadFileManagerFile(
   file: File,
   folderId?: string | null,
@@ -205,34 +244,12 @@ export async function uploadFileManagerFile(
   data.append("file", file);
   if (folderId) data.append("folder_id", folderId);
 
-  let lastLoaded = 0;
-  let lastTime = performance.now();
-  let smoothedRate = 0;
-
   const payload = await apiRequest<{ data: FileManagerFile }>({
     method: "POST",
     url: "/api/v1/file-manager/files",
     data,
     timeout: 2 * 60_000,
-    onUploadProgress: (event) => {
-      if (!onProgress || !event.total) {
-        return;
-      }
-      const now = performance.now();
-      const elapsed = (now - lastTime) / 1000;
-      const delta = Math.max(event.loaded - lastLoaded, 0);
-      let bytesPerSecond = event.rate ?? 0;
-      if (bytesPerSecond <= 0 && elapsed > 0) {
-        bytesPerSecond = delta / elapsed;
-      }
-      smoothedRate = smoothedRate > 0 ? smoothedRate * 0.7 + bytesPerSecond * 0.3 : bytesPerSecond;
-      lastLoaded = event.loaded;
-      lastTime = now;
-      onProgress({
-        percent: Math.round((event.loaded / event.total) * 100),
-        bytesPerSecond: smoothedRate,
-      });
-    },
+    onUploadProgress: createUploadProgressHandler(onProgress),
   });
   return payload.data;
 }

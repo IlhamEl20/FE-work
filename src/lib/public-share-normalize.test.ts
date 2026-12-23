@@ -21,7 +21,7 @@ test("normalizes missing folder collections to empty arrays", () => {
   }
   assert.deepEqual(result.folders, []);
   assert.deepEqual(result.files, []);
-  assert.equal(result.breadcrumb.length, 1);
+  assert.equal(result.breadcrumb?.length, 1);
 });
 
 test("leaves file shares unchanged", () => {

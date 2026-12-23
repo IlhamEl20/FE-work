@@ -6,6 +6,7 @@ export function normalizePublicShare(data: PublicShareData): PublicShareData {
   }
   return {
     ...data,
+    allow_upload: data.allow_upload ?? false,
     breadcrumb: data.breadcrumb ?? [],
     folders: data.folders ?? [],
     files: data.files ?? [],

@@ -3,7 +3,12 @@ import axios from "axios";
 import { API_BASE_URL } from "@/config/api-config";
 
 import { normalizePublicShare } from "../public-share-normalize";
-import type { PublicShareData } from "./file-manager";
+import {
+  createUploadProgressHandler,
+  type FileManagerFile,
+  type PublicShareData,
+  type UploadProgress,
+} from "./file-manager";
 
 interface ApiErrorPayload {
   error?: {
@@ -116,6 +121,32 @@ export async function unlockPublicShare(
     const response = await publicHttp.post<{ data: { access_token: string; expires_in: number } }>(
       `/api/v1/public/shares/${encodeURIComponent(token)}/unlock`,
       { password, "cap-token": capToken },
+    );
+    return response.data.data;
+  } catch (error) {
+    throw toPublicShareError(error);
+  }
+}
+
+export async function uploadPublicShareFile(
+  token: string,
+  file: File,
+  parentId?: string | null,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<FileManagerFile> {
+  const data = new FormData();
+  data.append("file", file);
+  if (parentId) {
+    data.append("parent_id", parentId);
+  }
+  try {
+    const response = await publicHttp.post<{ data: FileManagerFile }>(
+      `/api/v1/public/shares/${encodeURIComponent(token)}/files`,
+      data,
+      {
+        timeout: 2 * 60_000,
+        onUploadProgress: createUploadProgressHandler(onProgress),
+      },
     );
     return response.data.data;
   } catch (error) {

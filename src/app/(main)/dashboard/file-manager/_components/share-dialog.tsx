@@ -25,6 +25,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api/client";
 import {
   createFileManagerShare,
@@ -58,6 +59,7 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
+  const [allowUpload, setAllowUpload] = useState(false);
   const [expiresInDays, setExpiresInDays] = useState("0");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
@@ -87,6 +89,7 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
   useEffect(() => {
     if (target) {
       setPassword("");
+      setAllowUpload(false);
       setExpiresInDays("0");
       setCopied(false);
       void loadShare();
@@ -117,6 +120,10 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
       setError("Password must be between 8 and 128 characters.");
       return;
     }
+    if (target.type === "folder" && allowUpload && !trimmedPassword) {
+      setError("Password is required to allow uploads.");
+      return;
+    }
 
     setError(null);
     setIsSubmitting(true);
@@ -124,9 +131,11 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
       const result = await createFileManagerShare(target.type, target.id, {
         password: trimmedPassword || undefined,
         expires_in_days: Number(expiresInDays),
+        allow_upload: target.type === "folder" ? allowUpload : undefined,
       });
       setShare(result);
       setPassword("");
+      setAllowUpload(false);
       toast.success("Share link ready");
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Unable to create the share link.");
@@ -148,6 +157,26 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
       toast.error(cause instanceof ApiError ? cause.message : "Unable to revoke the share link.");
     } finally {
       setIsRevoking(false);
+    }
+  };
+
+  const handleToggleUpload = async (enabled: boolean) => {
+    if (!target || !share) {
+      return;
+    }
+    if (enabled && !share.has_password) {
+      toast.error("Set a share password before allowing uploads.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const result = await createFileManagerShare(target.type, target.id, { allow_upload: enabled });
+      setShare(result);
+      toast.success(enabled ? "Uploads enabled" : "Uploads disabled");
+    } catch (cause) {
+      toast.error(cause instanceof ApiError ? cause.message : "Unable to update upload setting.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -190,6 +219,7 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
                   Password protected
                 </Badge>
               )}
+              {share.allow_upload && <Badge variant="secondary">Uploads enabled</Badge>}
               <Badge variant="outline">
                 {share.expires_at ? `Expires ${format(new Date(share.expires_at), "MMM d, yyyy")}` : "No expiry"}
               </Badge>
@@ -208,6 +238,25 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
                 Anyone with this link can view and download the shared content.
               </p>
             </div>
+
+            {target?.type === "folder" && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel htmlFor="share-allow-upload">Allow visitors to upload files</FieldLabel>
+                  <p className="text-muted-foreground text-xs">
+                    {share.has_password
+                      ? `Password required · max ${share.upload_max_mb ?? 10} MB per file · ${share.upload_total_mb ?? 100} MB total`
+                      : "Revoke this link and create a new share with a password to enable uploads."}
+                  </p>
+                </div>
+                <Switch
+                  id="share-allow-upload"
+                  checked={share.allow_upload}
+                  disabled={!share.has_password || isSubmitting}
+                  onCheckedChange={(checked) => void handleToggleUpload(checked)}
+                />
+              </div>
+            )}
 
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -239,7 +288,12 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
                   id="share-password"
                   type="password"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (event.target.value.trim().length < 8) {
+                      setAllowUpload(false);
+                    }
+                  }}
                   placeholder="Leave empty for no password"
                   autoComplete="new-password"
                 />
@@ -261,6 +315,22 @@ export function ShareDialog({ target, onOpenChange }: ShareDialogProps) {
                   </SelectContent>
                 </Select>
               </Field>
+              {target?.type === "folder" && (
+                <Field orientation="horizontal">
+                  <div className="flex flex-col gap-0.5">
+                    <FieldLabel htmlFor="share-allow-upload-create">Allow uploads</FieldLabel>
+                    <p className="text-muted-foreground text-xs">
+                      Requires a password. Max 10 MB per file, 100 MB total per share.
+                    </p>
+                  </div>
+                  <Switch
+                    id="share-allow-upload-create"
+                    checked={allowUpload}
+                    disabled={password.trim().length < 8}
+                    onCheckedChange={setAllowUpload}
+                  />
+                </Field>
+              )}
             </FieldGroup>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Spinner />}
