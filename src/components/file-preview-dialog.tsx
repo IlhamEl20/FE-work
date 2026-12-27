@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CircleAlert, Download, FileQuestion } from "lucide-react";
 
 import { DocxPreview, XlsxPreview } from "@/components/office-preview";
+import { PdfPreview } from "@/components/pdf-preview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -164,6 +165,7 @@ export function FilePreviewDialog({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [isVideoBuffering, setIsVideoBuffering] = useState(false);
   const [officeBuffer, setOfficeBuffer] = useState<ArrayBuffer | null>(null);
+  const [pdfBuffer, setPdfBuffer] = useState<ArrayBuffer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -189,6 +191,7 @@ export function FilePreviewDialog({
       setMediaUrl(null);
       setMediaError(null);
       setOfficeBuffer(null);
+      setPdfBuffer(null);
       setIsVideoBuffering(false);
       return;
     }
@@ -202,6 +205,7 @@ export function FilePreviewDialog({
     setMediaUrl(null);
     setMediaError(null);
     setOfficeBuffer(null);
+    setPdfBuffer(null);
     setIsVideoBuffering(false);
 
     const load = async () => {
@@ -241,6 +245,8 @@ export function FilePreviewDialog({
           setText(new TextDecoder().decode(buffer));
         } else if (kind === "docx" || kind === "xlsx") {
           setOfficeBuffer(buffer);
+        } else if (kind === "pdf") {
+          setPdfBuffer(buffer);
         } else {
           const blob = new Blob([buffer], { type: previewMime(kind, targetType, targetName) });
           createdUrl = URL.createObjectURL(blob);
@@ -264,21 +270,26 @@ export function FilePreviewDialog({
         URL.revokeObjectURL(createdUrl);
       }
       setObjectUrl(null);
+      setPdfBuffer(null);
     };
   }, [isOpen, retryKey, kind, tooLarge, privateFileId, publicToken, publicFileId, targetName, targetType]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[calc(100%-1rem)] flex-col overflow-hidden sm:max-w-4xl">
+        <DialogHeader className="shrink-0 pr-8">
           <DialogTitle className="truncate">{targetName || "Preview"}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             {formatFileSize(targetSize)}
             {targetType ? ` · ${targetType}` : ""}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="bg-muted/30 flex min-h-48 items-center justify-center rounded-lg border p-3">
+        <div
+          className={`bg-muted/30 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg ${
+            kind === "pdf" && status === "ready" ? "" : "border p-2 sm:p-3"
+          }`}
+        >
           {status === "loading" ? (
             <div className="flex flex-col items-center gap-2 py-10" role="status">
               <Spinner className="text-muted-foreground size-6" />
@@ -299,15 +310,15 @@ export function FilePreviewDialog({
             <UnsupportedNotice tooLarge={tooLarge} />
           ) : kind === "image" && objectUrl ? (
             // biome-ignore lint/performance/noImgElement: blob previews are local and not optimizable by next/image.
-            <img src={objectUrl} alt={targetName} className="mx-auto max-h-[65vh] max-w-full object-contain" />
-          ) : kind === "pdf" && objectUrl ? (
-            <iframe
+            <img
               src={objectUrl}
-              title={`Preview of ${targetName}`}
-              className="h-[65vh] w-full rounded-md border bg-white"
+              alt={targetName}
+              className="mx-auto max-h-[60dvh] max-w-full object-contain sm:max-h-[65dvh]"
             />
+          ) : kind === "pdf" && pdfBuffer ? (
+            <PdfPreview buffer={pdfBuffer} fileName={targetName} />
           ) : kind === "text" ? (
-            <pre className="max-h-[65vh] w-full overflow-auto rounded-md border p-4 text-left text-sm break-words whitespace-pre-wrap">
+            <pre className="max-h-[60dvh] w-full overflow-auto rounded-md border p-3 text-left text-sm break-words whitespace-pre-wrap sm:max-h-[65dvh] sm:p-4">
               {text}
             </pre>
           ) : kind === "audio" ? (
@@ -358,7 +369,7 @@ export function FilePreviewDialog({
                   onSeeked={() => setIsVideoBuffering(false)}
                   onStalled={() => setIsVideoBuffering(true)}
                   onError={() => setMediaError("This video format is not supported by your browser.")}
-                  className="max-h-[65vh] w-full rounded-md border bg-black"
+                  className="max-h-[55dvh] w-full rounded-md border bg-black object-contain sm:max-h-[62dvh]"
                 />
                 {isVideoBuffering && (
                   <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
@@ -389,7 +400,7 @@ export function FilePreviewDialog({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           {onDownload && (
             <Button type="button" variant="outline" onClick={onDownload}>
               <Download data-icon="inline-start" />

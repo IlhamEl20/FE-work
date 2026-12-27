@@ -104,7 +104,7 @@ export function DocxPreview({ buffer }: { buffer: ArrayBuffer }) {
   return (
     <iframe
       title="DOCX document preview"
-      className="h-[65vh] w-full rounded-md border bg-white"
+      className="h-[55dvh] w-full rounded-md border bg-white sm:h-[65vh]"
       sandbox=""
       referrerPolicy="no-referrer"
       srcDoc={html}
@@ -207,7 +207,7 @@ export function XlsxPreview({ buffer }: { buffer: ArrayBuffer }) {
       <div className="flex flex-wrap items-center gap-3">
         {sheets.length > 1 && (
           <Select value={activeSheet} onValueChange={setActiveSheet}>
-            <SelectTrigger size="sm" className="w-56">
+            <SelectTrigger size="sm" className="w-full sm:w-56">
               <SelectValue placeholder="Select sheet" />
             </SelectTrigger>
             <SelectContent>
@@ -229,7 +229,7 @@ export function XlsxPreview({ buffer }: { buffer: ArrayBuffer }) {
       {active.rows.length === 0 ? (
         <p className="text-muted-foreground py-10 text-center text-sm">This sheet is empty.</p>
       ) : (
-        <div className="max-h-[65vh] overflow-auto rounded-md border bg-white">
+        <div className="max-h-[55dvh] w-full min-w-0 overflow-auto rounded-md border bg-white sm:max-h-[65vh]">
           <Table>
             <TableHeader className="bg-muted/50 sticky top-0">
               <TableRow>

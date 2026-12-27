@@ -158,20 +158,20 @@ export function PublicShareView({ token, capEndpoint }: PublicShareViewProps) {
   };
 
   return (
-    <div className="bg-background min-h-dvh">
+    <div className="bg-background min-h-dvh min-w-0 overflow-x-hidden">
       <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-semibold">
+        <div className="mx-auto flex h-14 min-w-0 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" className="flex min-w-0 items-center gap-2">
+            <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-semibold">
               IW
             </span>
-            <span className="font-semibold">{APP_CONFIG.name}</span>
+            <span className="truncate font-semibold">{APP_CONFIG.name}</span>
           </Link>
-          <span className="text-muted-foreground text-sm">Shared files</span>
+          <span className="text-muted-foreground shrink-0 text-sm">Shared files</span>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
         {isLoading ? (
           <div className="flex flex-col gap-4">
             <Skeleton className="h-10 w-64" />
@@ -285,11 +285,11 @@ function UnavailableState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-20 text-center">
+    <div className="mx-auto flex w-full min-w-0 max-w-md flex-col items-center gap-4 py-20 text-center">
       <Lock className="text-muted-foreground size-12" aria-hidden="true" />
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-muted-foreground text-sm">{description}</p>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-2xl font-semibold break-words">{title}</h1>
+        <p className="text-muted-foreground text-sm break-words">{description}</p>
       </div>
       {onRetry && (
         <Button type="button" variant="outline" onClick={onRetry}>
@@ -315,26 +315,27 @@ function PublicFileCard({
   const downloadUrl = data.download_url ? data.download_url : `/api/v1/public/shares/${token}/download`;
 
   return (
-    <Card className="mx-auto w-full max-w-xl">
+    <Card className="mx-auto w-full min-w-0 max-w-xl">
       <CardHeader>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl", style.surface)}>
             <FileIcon className={cn("size-6", style.icon)} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <CardTitle className="truncate">{data.name}</CardTitle>
-            <CardDescription>Shared by {data.owner}</CardDescription>
+            <CardDescription className="truncate">Shared by {data.owner}</CardDescription>
           </div>
         </div>
       </CardHeader>
-      <CardContent className="text-muted-foreground flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      <CardContent className="text-muted-foreground flex min-w-0 flex-wrap gap-x-6 gap-y-2 text-sm">
         <span>{formatBytes(data.size_bytes)}</span>
         {data.expires_at && <span>Link expires {format(new Date(data.expires_at), "MMM d, yyyy")}</span>}
       </CardContent>
-      <CardFooter className="flex flex-wrap gap-2">
+      <CardFooter className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button
           type="button"
           variant="outline"
+          className="w-full sm:w-auto"
           onClick={() =>
             onPreview({
               name: data.name,
@@ -347,7 +348,7 @@ function PublicFileCard({
           <Eye data-icon="inline-start" />
           Preview
         </Button>
-        <Button asChild>
+        <Button asChild className="w-full sm:w-auto">
           <a href={resolveApiUrl(downloadUrl)} rel="noreferrer">
             <Download data-icon="inline-start" />
             Download file
@@ -416,28 +417,31 @@ function PublicFolderView({
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
-          <p className="text-muted-foreground text-sm">
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight break-words [overflow-wrap:anywhere] sm:text-3xl">
+            {data.name}
+          </h1>
+          <p className="text-muted-foreground text-sm break-words">
             Shared by {data.owner}
-            {data.expires_at ? ` A� Link expires ${format(new Date(data.expires_at), "MMM d, yyyy")}` : ""}
+            {data.expires_at ? ` · Link expires ${format(new Date(data.expires_at), "MMM d, yyyy")}` : ""}
           </p>
         </div>
         {data.allow_upload && (
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto sm:shrink-0 sm:items-end">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               disabled={uploadingName !== null}
               onClick={() => fileInputRef.current?.click()}
             >
               {uploadingName ? <Spinner /> : <Upload data-icon="inline-start" />}
               Upload file
             </Button>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-muted-foreground text-center text-xs break-words sm:text-right">
               Max {data.upload_max_mb ?? 10} MB per file · {data.upload_total_mb ?? 100} MB total
             </span>
           </div>
@@ -467,17 +471,17 @@ function PublicFolderView({
       )}
 
       {breadcrumb.length > 0 && (
-        <Breadcrumb>
-          <BreadcrumbList>
+        <Breadcrumb className="min-w-0 max-w-full">
+          <BreadcrumbList className="min-w-0">
             {breadcrumb.map((crumb, index) => (
               <Fragment key={crumb.id ?? "root"}>
                 {index > 0 && <BreadcrumbSeparator />}
-                <BreadcrumbItem>
+                <BreadcrumbItem className="min-w-0 max-w-full">
                   {index === breadcrumb.length - 1 ? (
-                    <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+                    <BreadcrumbPage className="block max-w-full truncate">{crumb.name}</BreadcrumbPage>
                   ) : (
-                    <BreadcrumbLink asChild>
-                      <button type="button" onClick={() => onNavigate(crumb.id)}>
+                    <BreadcrumbLink asChild className="max-w-full">
+                      <button type="button" className="max-w-full truncate" onClick={() => onNavigate(crumb.id)}>
                         {crumb.name}
                       </button>
                     </BreadcrumbLink>
@@ -494,12 +498,12 @@ function PublicFolderView({
           <h2 className="text-lg font-medium" id="shared-folders">
             Folders
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {folders.map((folder) => (
               <button
                 key={folder.id}
                 type="button"
-                className="border-border/70 bg-background hover:bg-muted/50 focus-visible:ring-ring flex items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="border-border/70 bg-background hover:bg-muted/50 focus-visible:ring-ring flex w-full min-w-0 items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 onClick={() => onOpenFolder(folder.id)}
               >
                 <div className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg">
@@ -517,7 +521,7 @@ function PublicFolderView({
         </section>
       )}
 
-      <section className="flex flex-col gap-2" aria-labelledby="shared-files">
+      <section className="flex min-w-0 flex-col gap-2" aria-labelledby="shared-files">
         <h2 className="text-lg font-medium" id="shared-files">
           Files
         </h2>
@@ -532,7 +536,7 @@ function PublicFolderView({
             </EmptyHeader>
           </Empty>
         ) : (
-          <ul className="divide-border/70 divide-y rounded-xl border">
+          <ul className="divide-border/70 w-full min-w-0 divide-y overflow-hidden rounded-xl border">
             {files.map((file) => (
               <PublicFileRow key={file.id} file={file} token={token} onPreview={onPreview} />
             ))}
@@ -558,21 +562,24 @@ function PublicFileRow({
   const downloadUrl = file.download_url ?? `/api/v1/public/shares/${token}/files/${file.id}/download`;
 
   return (
-    <li className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
-      <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", style.surface)}>
-        <FileIcon className={cn("size-4", style.icon)} aria-hidden="true" />
+    <li className="flex w-full min-w-0 flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", style.surface)}>
+          <FileIcon className={cn("size-4", style.icon)} aria-hidden="true" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{file.name}</span>
+          <span className="text-muted-foreground block text-xs break-words">
+            {formatBytes(file.size_bytes)} · Modified {formatRelativeDate(file.updated_at)}
+          </span>
+        </div>
       </div>
-      <div className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{file.name}</span>
-        <span className="text-muted-foreground block text-xs">
-          {formatBytes(file.size_bytes)} · Modified {formatRelativeDate(file.updated_at)}
-        </span>
-      </div>
-      <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ms-auto sm:w-auto sm:shrink-0">
         <Button
           type="button"
           variant="outline"
           size="sm"
+          className="flex-1 sm:flex-none"
           onClick={() =>
             onPreview({
               id: file.id,
@@ -586,7 +593,7 @@ function PublicFileRow({
           <Eye data-icon="inline-start" />
           Preview
         </Button>
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className="flex-1 sm:flex-none">
           <a href={resolveApiUrl(downloadUrl)} rel="noreferrer">
             <Download data-icon="inline-start" />
             Download
