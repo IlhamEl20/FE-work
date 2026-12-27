@@ -278,6 +278,10 @@ export async function trashFileManagerFile(id: string): Promise<void> {
   await apiRequest<void>({ method: "DELETE", url: `/api/v1/file-manager/files/${id}` });
 }
 
+export async function deleteFileManagerFilePermanently(id: string): Promise<void> {
+  await apiRequest<void>({ method: "DELETE", url: `/api/v1/file-manager/files/${id}/permanent` });
+}
+
 export async function downloadFileManagerFile(id: string): Promise<Blob> {
   return apiRequest<Blob>({
     method: "GET",

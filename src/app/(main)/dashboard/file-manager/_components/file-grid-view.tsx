@@ -27,6 +27,7 @@ interface FileGridViewProps {
   onShare: (file: FileManagerFile) => void;
   onRename: (file: FileManagerFile) => void;
   onTrash: (file: FileManagerFile) => void;
+  onDeletePermanently: (file: FileManagerFile) => void;
 }
 
 export function FileGridView({
@@ -40,6 +41,7 @@ export function FileGridView({
   onShare,
   onRename,
   onTrash,
+  onDeletePermanently,
 }: FileGridViewProps) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -116,6 +118,7 @@ export function FileGridView({
                   onShare={() => onShare(file)}
                   onRename={() => onRename(file)}
                   onTrash={() => onTrash(file)}
+                  onDeletePermanently={() => onDeletePermanently(file)}
                 />
               </CardAction>
             </CardHeader>

@@ -21,6 +21,7 @@ interface FileListViewProps {
   onShare: (file: FileManagerFile) => void;
   onRename: (file: FileManagerFile) => void;
   onTrash: (file: FileManagerFile) => void;
+  onDeletePermanently: (file: FileManagerFile) => void;
 }
 
 export function FileListView({
@@ -34,6 +35,7 @@ export function FileListView({
   onShare,
   onRename,
   onTrash,
+  onDeletePermanently,
 }: FileListViewProps) {
   return (
     <Table>
@@ -114,6 +116,7 @@ export function FileListView({
                     onShare={() => onShare(file)}
                     onRename={() => onRename(file)}
                     onTrash={() => onTrash(file)}
+                    onDeletePermanently={() => onDeletePermanently(file)}
                   />
                 </div>
               </TableCell>

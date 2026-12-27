@@ -37,6 +37,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { ApiError } from "@/lib/api/client";
 import {
+  deleteFileManagerFilePermanently,
   downloadFileManagerFile,
   type FileManagerFile,
   type FileManagerFolder,
@@ -71,6 +72,7 @@ interface DeleteTarget {
   type: FileManagerItemType;
   id: string;
   name: string;
+  mode: "trash" | "permanent";
 }
 
 interface UploadState {
@@ -90,6 +92,19 @@ function uploadStatusLabel(upload: UploadState): string {
     return "Done";
   }
   return `${upload.progress}% | ${formatTransferRate(upload.bytesPerSecond)}`;
+}
+
+function deleteDialogDescription(target: DeleteTarget | null): string {
+  if (!target) {
+    return "";
+  }
+  if (target.mode === "permanent") {
+    return `${target.name} will be permanently deleted from storage. This cannot be undone.`;
+  }
+  if (target.type === "folder") {
+    return `${target.name} and everything inside it will be moved to trash.`;
+  }
+  return `${target.name} will be moved to trash.`;
 }
 
 export function FileManager({ initialView }: FileManagerProps) {
@@ -327,22 +342,30 @@ export function FileManager({ initialView }: FileManagerProps) {
     }
   };
 
-  const handleTrashConfirm = async () => {
+  const handleDeleteConfirm = async () => {
     if (!deleteTarget) {
       return;
     }
     setIsDeleting(true);
     try {
-      if (deleteTarget.type === "folder") {
+      if (deleteTarget.mode === "permanent") {
+        await deleteFileManagerFilePermanently(deleteTarget.id);
+        toast.success(`${deleteTarget.name} permanently deleted`);
+      } else if (deleteTarget.type === "folder") {
         await trashFileManagerFolder(deleteTarget.id);
+        toast.success(`${deleteTarget.name} moved to trash`);
       } else {
         await trashFileManagerFile(deleteTarget.id);
+        toast.success(`${deleteTarget.name} moved to trash`);
       }
-      toast.success(`${deleteTarget.name} moved to trash`);
       setDeleteTarget(null);
       refresh();
     } catch (cause) {
-      toast.error(cause instanceof ApiError ? cause.message : "Unable to move this item to trash.");
+      const fallback =
+        deleteTarget.mode === "permanent"
+          ? "Unable to permanently delete this file."
+          : "Unable to move this item to trash.";
+      toast.error(cause instanceof ApiError ? cause.message : fallback);
     } finally {
       setIsDeleting(false);
     }
@@ -503,7 +526,9 @@ export function FileManager({ initialView }: FileManagerProps) {
                 onOpen={openFolder}
                 onShare={(folder) => setShareTarget({ type: "folder", id: folder.id, name: folder.name })}
                 onRename={(folder) => setRenameTarget({ type: "folder", id: folder.id, name: folder.name })}
-                onTrash={(folder) => setDeleteTarget({ type: "folder", id: folder.id, name: folder.name })}
+                onTrash={(folder) =>
+                  setDeleteTarget({ type: "folder", id: folder.id, name: folder.name, mode: "trash" })
+                }
                 onDropFiles={(folder, files) => void uploadFiles(files, folder.id)}
               />
             )}
@@ -573,7 +598,10 @@ export function FileManager({ initialView }: FileManagerProps) {
                   onDownload={handleDownload}
                   onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
                   onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
-                  onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name })}
+                  onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name, mode: "trash" })}
+                  onDeletePermanently={(file) =>
+                    setDeleteTarget({ type: "file", id: file.id, name: file.name, mode: "permanent" })
+                  }
                 />
               ) : (
                 <FileListView
@@ -586,7 +614,10 @@ export function FileManager({ initialView }: FileManagerProps) {
                   onDownload={handleDownload}
                   onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
                   onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
-                  onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name })}
+                  onTrash={(file) => setDeleteTarget({ type: "file", id: file.id, name: file.name, mode: "trash" })}
+                  onDeletePermanently={(file) =>
+                    setDeleteTarget({ type: "file", id: file.id, name: file.name, mode: "permanent" })
+                  }
                 />
               )}
 
@@ -637,18 +668,20 @@ export function FileManager({ initialView }: FileManagerProps) {
         <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Move to trash?</AlertDialogTitle>
-              <AlertDialogDescription>
-                {deleteTarget?.type === "folder"
-                  ? `${deleteTarget.name} and everything inside it will be moved to trash.`
-                  : `${deleteTarget?.name ?? "This file"} will be moved to trash.`}
-              </AlertDialogDescription>
+              <AlertDialogTitle>
+                {deleteTarget?.mode === "permanent" ? "Delete permanently?" : "Move to trash?"}
+              </AlertDialogTitle>
+              <AlertDialogDescription>{deleteDialogDescription(deleteTarget)}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-              <AlertDialogAction disabled={isDeleting} onClick={() => void handleTrashConfirm()}>
+              <AlertDialogAction
+                variant={deleteTarget?.mode === "permanent" ? "destructive" : "default"}
+                disabled={isDeleting}
+                onClick={() => void handleDeleteConfirm()}
+              >
                 {isDeleting && <Spinner />}
-                Move to trash
+                {deleteTarget?.mode === "permanent" ? "Delete permanently" : "Move to trash"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

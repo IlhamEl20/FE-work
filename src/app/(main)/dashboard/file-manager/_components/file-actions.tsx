@@ -1,4 +1,4 @@
-import { Download, Eye, MoreVertical, Pencil, Share2, Star, Trash2 } from "lucide-react";
+import { CircleX, Download, Eye, MoreVertical, Pencil, Share2, Star, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,7 @@ interface FileActionsProps {
   onShare: () => void;
   onRename: () => void;
   onTrash: () => void;
+  onDeletePermanently: () => void;
 }
 
 export function FileActions({
@@ -35,6 +36,7 @@ export function FileActions({
   onShare,
   onRename,
   onTrash,
+  onDeletePermanently,
 }: FileActionsProps) {
   return (
     <DropdownMenu>
@@ -79,6 +81,10 @@ export function FileActions({
               <DropdownMenuItem variant="destructive" onSelect={onTrash}>
                 <Trash2 />
                 Move to trash
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={onDeletePermanently}>
+                <CircleX />
+                Delete permanently
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </>
