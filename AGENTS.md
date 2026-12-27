@@ -53,6 +53,8 @@ docker run -p 7001:7001 fe-workilham
 
 `NEXT_PUBLIC_API_BASE_URL` and `NEXT_PUBLIC_APP_URL` are build-time values. The API must allow the frontend origin in `CORS_ORIGINS`, and `FILE_SHARE_BASE_URL` must point to `<frontend-origin>/share`.
 
+Security headers are configured statically in `security-headers.mjs` and applied to all routes in `next.config.mjs`: HSTS (`max-age=31536000; includeSubDomains`), CSP with `frame-ancestors 'self'`, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy. `poweredByHeader` is disabled. `src/proxy.ts` handles the legacy redirects and copies the same headers onto redirect responses because `next.config` redirect responses do not inherit `headers()`. The CSP allowlist reads `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_CAP_URL` (falling back to `CAP_URL`), and jsDelivr for Cap widget; it intentionally allows inline scripts/styles and `wasm-unsafe-eval` for Next.js and Cap. Rebuild with the production origins and update the CSP builder whenever a new external origin is added. Do not enable HSTS preload until every subdomain, including `cap.workilham.my.id`, is confirmed HTTPS-only.
+
 Available commands:
 
 ```bash
