@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,11 +39,13 @@ export function ManagePermissionsDialog({
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (role) {
       setSelected(role.permissions);
       setError(null);
+      setConfirmOpen(false);
     }
   }, [role]);
 
@@ -59,69 +62,93 @@ export function ManagePermissionsDialog({
     }
 
     setError(null);
+    setConfirmOpen(true);
+  };
+
+  const handleConfirm = async () => {
+    if (!role) {
+      return;
+    }
     setIsSubmitting(true);
     try {
       await setRolePermissions(role.id, selected);
+      setConfirmOpen(false);
       toast.success(`Permissions updated for ${role.name}`);
       onOpenChange(false);
       onSaved();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Unable to update permissions.");
+      setConfirmOpen(false);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={Boolean(role)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Manage permissions</DialogTitle>
-          <DialogDescription>
-            Choose what the {role?.name ?? "selected"} role can do. Only permissions you already hold can be assigned.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog open={Boolean(role)} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Manage permissions</DialogTitle>
+            <DialogDescription>
+              Choose what the {role?.name ?? "selected"} role can do. Only permissions you already hold can be assigned.
+            </DialogDescription>
+          </DialogHeader>
 
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          {isSuperadminRole && (
-            <Alert>
-              <CircleAlert />
-              <AlertTitle>Superadmin permissions are fixed</AlertTitle>
-              <AlertDescription>The superadmin role always has full access.</AlertDescription>
-            </Alert>
-          )}
-          {error && (
-            <Alert variant="destructive">
-              <CircleAlert />
-              <AlertTitle>Could not update permissions</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+            {isSuperadminRole && (
+              <Alert>
+                <CircleAlert />
+                <AlertTitle>Superadmin permissions are fixed</AlertTitle>
+                <AlertDescription>The superadmin role always has full access.</AlertDescription>
+              </Alert>
+            )}
+            {error && (
+              <Alert variant="destructive">
+                <CircleAlert />
+                <AlertTitle>Could not update permissions</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
 
-          <FieldGroup>
-            <Field>
-              <FieldLabel>Permissions</FieldLabel>
-              <PermissionPicker
-                permissions={assignablePermissions}
-                selected={selected}
-                onChange={setSelected}
-                disabled={isSuperadminRole}
-              />
-              <FieldDescription>{selected.length} permissions selected.</FieldDescription>
-            </Field>
-          </FieldGroup>
+            <FieldGroup>
+              <Field>
+                <FieldLabel>Permissions</FieldLabel>
+                <PermissionPicker
+                  permissions={assignablePermissions}
+                  selected={selected}
+                  onChange={setSelected}
+                  disabled={isSuperadminRole}
+                />
+                <FieldDescription>{selected.length} permissions selected.</FieldDescription>
+              </Field>
+            </FieldGroup>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting || isSuperadminRole}>
-              {isSubmitting && <Spinner />}
-              Save permissions
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting || isSuperadminRole}>
+                {isSubmitting && <Spinner />}
+                Save permissions
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={(nextOpen) => {
+          if (!isSubmitting) {
+            setConfirmOpen(nextOpen);
+          }
+        }}
+        title={`Save permissions for "${role?.name ?? "this role"}"?`}
+        description={`Assign ${selected.length} permissions to this role.`}
+        confirmLabel="Save permissions"
+        isPending={isSubmitting}
+        onConfirm={handleConfirm}
+      />
+    </>
   );
 }

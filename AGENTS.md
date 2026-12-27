@@ -104,6 +104,7 @@ Keep a component inside its route until it is reused by another feature. Do not 
 
 ## Code conventions
 
+- Every API mutation except uploads must pass through a confirmation dialog using `src/components/confirm-dialog.tsx` (or an existing `AlertDialog`) before the request is sent. Validate the form first, show the confirmation, keep the original form open on failure, and disable repeated submissions while pending. Uploads (file manager, drag/drop, public share upload) are exempt. Login and logout are not CRUD mutations and do not use confirmation dialogs.
 - TypeScript strict mode is enabled. Use precise types and avoid `any`.
 - Use the existing `@/` import aliases.
 - Follow the Biome configuration: double quotes, semicolons, two-space indentation, sorted imports, and a 120-character line width.

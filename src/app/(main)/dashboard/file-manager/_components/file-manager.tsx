@@ -6,6 +6,7 @@ import { CircleAlert, FolderPlus, Grid2X2, List, Trash2, Upload } from "lucide-r
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FilePreviewDialog } from "@/components/file-preview-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -75,6 +76,11 @@ interface DeleteTarget {
   mode: "trash" | "permanent";
 }
 
+interface StarTarget {
+  file: FileManagerFile;
+  next: boolean;
+}
+
 interface UploadState {
   id: string;
   name: string;
@@ -107,6 +113,15 @@ function deleteDialogDescription(target: DeleteTarget | null): string {
   return `${target.name} will be moved to trash.`;
 }
 
+function starDialogDescription(target: StarTarget | null): string {
+  if (!target) {
+    return "";
+  }
+  return target.next
+    ? `${target.file.name} will be added to starred files.`
+    : `${target.file.name} will be removed from starred files.`;
+}
+
 export function FileManager({ initialView }: FileManagerProps) {
   const { user, hasPermission, hasRole } = useAuth();
   const isSuperadmin = hasRole("superadmin");
@@ -131,6 +146,8 @@ export function FileManager({ initialView }: FileManagerProps) {
   const [trashOpen, setTrashOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [starTarget, setStarTarget] = useState<StarTarget | null>(null);
+  const [isStarring, setIsStarring] = useState(false);
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
@@ -247,8 +264,16 @@ export function FileManager({ initialView }: FileManagerProps) {
     setLimit(100);
   };
 
-  const handleToggleStar = async (file: FileManagerFile) => {
-    const next = !file.starred;
+  const requestToggleStar = (file: FileManagerFile) => {
+    setStarTarget({ file, next: !file.starred });
+  };
+
+  const handleConfirmToggleStar = async () => {
+    if (!starTarget) {
+      return;
+    }
+    const { file, next } = starTarget;
+    setIsStarring(true);
     setItems((current) =>
       current
         ? {
@@ -259,6 +284,7 @@ export function FileManager({ initialView }: FileManagerProps) {
     );
     try {
       await updateFileManagerFile(file.id, { starred: next });
+      setStarTarget(null);
     } catch (cause) {
       setItems((current) =>
         current
@@ -269,6 +295,9 @@ export function FileManager({ initialView }: FileManagerProps) {
           : current,
       );
       toast.error(cause instanceof ApiError ? cause.message : "Unable to update this file.");
+      setStarTarget(null);
+    } finally {
+      setIsStarring(false);
     }
   };
 
@@ -594,7 +623,7 @@ export function FileManager({ initialView }: FileManagerProps) {
                   canDelete={canDelete}
                   canShare={canShare}
                   onPreview={handlePreview}
-                  onToggleStar={handleToggleStar}
+                  onToggleStar={requestToggleStar}
                   onDownload={handleDownload}
                   onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
                   onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
@@ -610,7 +639,7 @@ export function FileManager({ initialView }: FileManagerProps) {
                   canDelete={canDelete}
                   canShare={canShare}
                   onPreview={handlePreview}
-                  onToggleStar={handleToggleStar}
+                  onToggleStar={requestToggleStar}
                   onDownload={handleDownload}
                   onShare={(file) => setShareTarget({ type: "file", id: file.id, name: file.name })}
                   onRename={(file) => setRenameTarget({ type: "file", id: file.id, name: file.name })}
@@ -663,6 +692,20 @@ export function FileManager({ initialView }: FileManagerProps) {
           ownerId={ownerId || null}
           readOnly={viewingOtherOwner}
           onChanged={refresh}
+        />
+
+        <ConfirmDialog
+          open={Boolean(starTarget)}
+          onOpenChange={(open) => {
+            if (!open && !isStarring) {
+              setStarTarget(null);
+            }
+          }}
+          title={starTarget?.next ? "Add to starred?" : "Remove from starred?"}
+          description={starDialogDescription(starTarget)}
+          confirmLabel={starTarget?.next ? "Add to starred" : "Remove from starred"}
+          isPending={isStarring}
+          onConfirm={handleConfirmToggleStar}
         />
 
         <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>

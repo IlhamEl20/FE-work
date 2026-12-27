@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,6 +44,7 @@ export function UserFormDialog({ open, mode, user, assignableRoles, onOpenChange
   const [isActive, setIsActive] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -50,6 +52,7 @@ export function UserFormDialog({ open, mode, user, assignableRoles, onOpenChange
     }
     setError(null);
     setPassword("");
+    setConfirmOpen(false);
     if (mode === "edit" && user) {
       const primary = user.role ? user.role : (user.roles[0] ?? "");
       setUsername(user.username);
@@ -96,9 +99,13 @@ export function UserFormDialog({ open, mode, user, assignableRoles, onOpenChange
       }
     }
 
+    setConfirmOpen(true);
+  };
+
+  const handleConfirm = async () => {
+    const roles = [primaryRole, ...additionalRoles.filter((role) => role !== primaryRole)];
     setIsSubmitting(true);
     try {
-      const roles = [primaryRole, ...additionalRoles.filter((role) => role !== primaryRole)];
       if (mode === "create") {
         await createUser({
           username: username.trim(),
@@ -116,133 +123,154 @@ export function UserFormDialog({ open, mode, user, assignableRoles, onOpenChange
         });
         toast.success("User updated");
       }
+      setConfirmOpen(false);
       onOpenChange(false);
       onSaved();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Unable to save the user.");
+      setConfirmOpen(false);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const roleOptions = assignableRoles.filter((role) => role.name !== primaryRole);
+  const confirmDescription =
+    mode === "create"
+      ? `Create user "${username.trim()}" with primary role "${primaryRole}"?`
+      : `Save role and account status changes for ${user?.username ?? "this user"}?`;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{mode === "create" ? "Add user" : "Edit user"}</DialogTitle>
-          <DialogDescription>
-            {mode === "create"
-              ? "Create an account and choose the roles this user should have."
-              : "Update roles and account status. Username and email cannot be changed."}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{mode === "create" ? "Add user" : "Edit user"}</DialogTitle>
+            <DialogDescription>
+              {mode === "create"
+                ? "Create an account and choose the roles this user should have."
+                : "Update roles and account status. Username and email cannot be changed."}
+            </DialogDescription>
+          </DialogHeader>
 
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          {error && (
-            <Alert variant="destructive">
-              <CircleAlert />
-              <AlertTitle>Could not save user</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+            {error && (
+              <Alert variant="destructive">
+                <CircleAlert />
+                <AlertTitle>Could not save user</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
 
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="user-username">Username</FieldLabel>
-              <Input
-                id="user-username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                disabled={mode === "edit"}
-                autoComplete="off"
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="user-email">Email</FieldLabel>
-              <Input
-                id="user-email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                disabled={mode === "edit"}
-                autoComplete="off"
-              />
-            </Field>
-            {mode === "create" && (
+            <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="user-password">Password</FieldLabel>
+                <FieldLabel htmlFor="user-username">Username</FieldLabel>
                 <Input
-                  id="user-password"
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete="new-password"
+                  id="user-username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  disabled={mode === "edit"}
+                  autoComplete="off"
                 />
-                <FieldDescription>Use 12 to 128 characters, different from username and email.</FieldDescription>
               </Field>
-            )}
-            <Field>
-              <FieldLabel>Primary role</FieldLabel>
-              <Select value={primaryRole} onValueChange={handlePrimaryRoleChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {assignableRoles.map((role) => (
-                      <SelectItem key={role.name} value={role.name}>
-                        {role.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            {roleOptions.length > 0 && (
               <Field>
-                <FieldLabel>Additional roles</FieldLabel>
-                <div className="border-border/70 max-h-44 overflow-y-auto rounded-lg border p-3">
-                  <div className="flex flex-col gap-3">
-                    {roleOptions.map((role) => (
-                      <div key={role.name} className="flex items-start gap-2 text-sm">
-                        <Checkbox
-                          aria-label={`Toggle ${role.name} role`}
-                          checked={additionalRoles.includes(role.name)}
-                          onCheckedChange={(checked) => toggleAdditionalRole(role.name, Boolean(checked))}
-                        />
-                        <span className="grid gap-0.5">
-                          <span className="font-medium capitalize">{role.name}</span>
-                          {role.description && (
-                            <span className="text-muted-foreground text-xs">{role.description}</span>
-                          )}
-                        </span>
-                      </div>
-                    ))}
+                <FieldLabel htmlFor="user-email">Email</FieldLabel>
+                <Input
+                  id="user-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  disabled={mode === "edit"}
+                  autoComplete="off"
+                />
+              </Field>
+              {mode === "create" && (
+                <Field>
+                  <FieldLabel htmlFor="user-password">Password</FieldLabel>
+                  <Input
+                    id="user-password"
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="new-password"
+                  />
+                  <FieldDescription>Use 12 to 128 characters, different from username and email.</FieldDescription>
+                </Field>
+              )}
+              <Field>
+                <FieldLabel>Primary role</FieldLabel>
+                <Select value={primaryRole} onValueChange={handlePrimaryRoleChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {assignableRoles.map((role) => (
+                        <SelectItem key={role.name} value={role.name}>
+                          {role.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              {roleOptions.length > 0 && (
+                <Field>
+                  <FieldLabel>Additional roles</FieldLabel>
+                  <div className="border-border/70 max-h-44 overflow-y-auto rounded-lg border p-3">
+                    <div className="flex flex-col gap-3">
+                      {roleOptions.map((role) => (
+                        <div key={role.name} className="flex items-start gap-2 text-sm">
+                          <Checkbox
+                            aria-label={`Toggle ${role.name} role`}
+                            checked={additionalRoles.includes(role.name)}
+                            onCheckedChange={(checked) => toggleAdditionalRole(role.name, Boolean(checked))}
+                          />
+                          <span className="grid gap-0.5">
+                            <span className="font-medium capitalize">{role.name}</span>
+                            {role.description && (
+                              <span className="text-muted-foreground text-xs">{role.description}</span>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </Field>
-            )}
-            {mode === "edit" && (
-              <Field orientation="horizontal">
-                <FieldLabel htmlFor="user-active">Account active</FieldLabel>
-                <Switch id="user-active" checked={isActive} onCheckedChange={setIsActive} />
-              </Field>
-            )}
-          </FieldGroup>
+                </Field>
+              )}
+              {mode === "edit" && (
+                <Field orientation="horizontal">
+                  <FieldLabel htmlFor="user-active">Account active</FieldLabel>
+                  <Switch id="user-active" checked={isActive} onCheckedChange={setIsActive} />
+                </Field>
+              )}
+            </FieldGroup>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting || assignableRoles.length === 0}>
-              {isSubmitting && <Spinner />}
-              {mode === "create" ? "Create user" : "Save changes"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting || assignableRoles.length === 0}>
+                {isSubmitting && <Spinner />}
+                {mode === "create" ? "Create user" : "Save changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={(nextOpen) => {
+          if (!isSubmitting) {
+            setConfirmOpen(nextOpen);
+          }
+        }}
+        title={mode === "create" ? "Create user?" : "Save user changes?"}
+        description={confirmDescription}
+        confirmLabel={mode === "create" ? "Create user" : "Save changes"}
+        isPending={isSubmitting}
+        onConfirm={handleConfirm}
+      />
+    </>
   );
 }

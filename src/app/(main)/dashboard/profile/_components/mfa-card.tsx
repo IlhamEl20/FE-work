@@ -9,6 +9,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,9 +40,55 @@ import {
 
 type SetupStep = "password" | "verify" | "codes";
 type ActionDialog = "disable" | "regenerate" | null;
+type ConfirmAction = "setup" | "verify" | "disable" | "regenerate";
 
 function parseClientError(cause: unknown, fallback: string): string {
   return cause instanceof ApiError ? cause.message : fallback;
+}
+
+function confirmTitle(action: ConfirmAction | null): string {
+  switch (action) {
+    case "setup":
+      return "Start two-factor authentication setup?";
+    case "verify":
+      return "Enable two-factor authentication?";
+    case "disable":
+      return "Disable two-factor authentication?";
+    case "regenerate":
+      return "Regenerate recovery codes?";
+    default:
+      return "";
+  }
+}
+
+function confirmDescription(action: ConfirmAction | null): string {
+  switch (action) {
+    case "setup":
+      return "A new authenticator setup will be created. You will need to scan the QR code and verify a code.";
+    case "verify":
+      return "Authenticator codes will be required for future sign-ins.";
+    case "disable":
+      return "All active sessions will be signed out and two-factor authentication will be removed.";
+    case "regenerate":
+      return "All existing recovery codes will stop working immediately.";
+    default:
+      return "";
+  }
+}
+
+function confirmLabel(action: ConfirmAction | null): string {
+  switch (action) {
+    case "setup":
+      return "Continue";
+    case "verify":
+      return "Enable MFA";
+    case "disable":
+      return "Disable MFA";
+    case "regenerate":
+      return "Regenerate codes";
+    default:
+      return "Confirm";
+  }
 }
 
 function RecoveryCodeList({ codes }: { codes: string[] }) {
@@ -92,6 +139,7 @@ export function MFACard() {
   const [actionDialog, setActionDialog] = useState<ActionDialog>(null);
   const [actionCode, setActionCode] = useState("");
   const [isBusy, setIsBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
 
   const loadStatus = useCallback(async () => {
     setIsLoading(true);
@@ -130,44 +178,58 @@ export function MFACard() {
     resetSetup();
   };
 
-  const startSetup = async () => {
+  const startSetup = () => {
     if (!password || isBusy) {
       return;
     }
+    setError(null);
+    setConfirmAction("setup");
+  };
+
+  const performSetup = async () => {
     setIsBusy(true);
     setError(null);
     try {
       const nextSetup = await setupMFA(password);
       setSetup(nextSetup);
       setPassword("");
+      setConfirmAction(null);
       setSetupStep("verify");
     } catch (cause) {
       setError(parseClientError(cause, "Unable to start MFA setup."));
+      setConfirmAction(null);
     } finally {
       setIsBusy(false);
     }
   };
 
-  const confirmSetup = async () => {
+  const confirmSetup = () => {
     if (code.length !== 6 || isBusy) {
       return;
     }
+    setError(null);
+    setConfirmAction("verify");
+  };
+
+  const performVerifySetup = async () => {
     setIsBusy(true);
     setError(null);
     try {
       const codes = await verifyMFA(code);
       setRecoveryCodes(codes);
+      setConfirmAction(null);
       setSetupStep("codes");
       await loadStatus();
     } catch (cause) {
       setError(parseClientError(cause, "Unable to verify the authenticator code."));
+      setConfirmAction(null);
     } finally {
       setIsBusy(false);
     }
   };
 
-  const confirmAction = async () => {
-    if (isBusy) {
+  const requestAction = () => {
+    if (isBusy || !actionDialog) {
       return;
     }
     if (actionDialog === "disable" && (!password || !actionCode)) {
@@ -176,12 +238,21 @@ export function MFACard() {
     if (actionDialog === "regenerate" && !password) {
       return;
     }
+    setError(null);
+    setConfirmAction(actionDialog);
+  };
+
+  const performAction = async () => {
+    if (isBusy || !actionDialog) {
+      return;
+    }
     setIsBusy(true);
     setError(null);
     try {
       if (actionDialog === "disable") {
         await disableMFA(password, actionCode);
         toast.success("Two-factor authentication disabled");
+        setConfirmAction(null);
         setActionDialog(null);
         setPassword("");
         setActionCode("");
@@ -192,6 +263,7 @@ export function MFACard() {
       if (actionDialog === "regenerate") {
         const codes = await regenerateRecoveryCodes(password);
         setRecoveryCodes(codes);
+        setConfirmAction(null);
         setActionDialog(null);
         setPassword("");
         setSetupStep("codes");
@@ -200,6 +272,7 @@ export function MFACard() {
       }
     } catch (cause) {
       setError(parseClientError(cause, "Unable to update two-factor authentication."));
+      setConfirmAction(null);
     } finally {
       setIsBusy(false);
     }
@@ -324,7 +397,7 @@ export function MFACard() {
                 </Field>
               </FieldGroup>
               <DialogFooter>
-                <Button type="button" onClick={() => void startSetup()} disabled={!password || isBusy}>
+                <Button type="button" onClick={startSetup} disabled={!password || isBusy}>
                   {isBusy && <Spinner />}
                   Continue
                 </Button>
@@ -362,7 +435,7 @@ export function MFACard() {
                 </Field>
               </FieldGroup>
               <DialogFooter>
-                <Button type="button" onClick={() => void confirmSetup()} disabled={code.length !== 6 || isBusy}>
+                <Button type="button" onClick={confirmSetup} disabled={code.length !== 6 || isBusy}>
                   {isBusy && <Spinner />}
                   Verify and enable
                 </Button>
@@ -439,7 +512,7 @@ export function MFACard() {
               <Button
                 type="button"
                 variant={actionDialog === "disable" ? "destructive" : "default"}
-                onClick={() => void confirmAction()}
+                onClick={requestAction}
                 disabled={isBusy || !password || (actionDialog === "disable" && !actionCode)}
               >
                 {isBusy && <Spinner />}
@@ -449,6 +522,29 @@ export function MFACard() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        onOpenChange={(nextOpen) => {
+          if (!isBusy && !nextOpen) {
+            setConfirmAction(null);
+          }
+        }}
+        title={confirmTitle(confirmAction)}
+        description={confirmDescription(confirmAction)}
+        confirmLabel={confirmLabel(confirmAction)}
+        variant={confirmAction === "disable" || confirmAction === "regenerate" ? "destructive" : "default"}
+        isPending={isBusy}
+        onConfirm={() => {
+          if (confirmAction === "setup") {
+            return performSetup();
+          }
+          if (confirmAction === "verify") {
+            return performVerifySetup();
+          }
+          return performAction();
+        }}
+      />
     </>
   );
 }

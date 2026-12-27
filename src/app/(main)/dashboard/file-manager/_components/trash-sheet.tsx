@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CircleAlert, File, Folder, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -45,6 +46,7 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<TrashItem | null>(null);
   const [purgeTarget, setPurgeTarget] = useState<TrashItem | null>(null);
   const [isPurging, setIsPurging] = useState(false);
 
@@ -67,15 +69,20 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
     }
   }, [open, loadTrash]);
 
-  const handleRestore = async (item: TrashItem) => {
-    setBusyId(item.id);
+  const handleRestore = async () => {
+    if (!restoreTarget) {
+      return;
+    }
+    setBusyId(restoreTarget.id);
     try {
-      await restoreFileManagerTrash(item.type, item.id);
-      toast.success(`${item.name} restored`);
+      await restoreFileManagerTrash(restoreTarget.type, restoreTarget.id);
+      toast.success(`${restoreTarget.name} restored`);
+      setRestoreTarget(null);
       await loadTrash();
       onChanged();
     } catch (cause) {
       toast.error(cause instanceof ApiError ? cause.message : "Unable to restore this item.");
+      setRestoreTarget(null);
     } finally {
       setBusyId(null);
     }
@@ -176,7 +183,7 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
                               size="sm"
                               variant="outline"
                               disabled={isBusy}
-                              onClick={() => void handleRestore(item)}
+                              onClick={() => setRestoreTarget(item)}
                             >
                               {isBusy ? <Spinner /> : <RotateCcw />}
                               Restore
@@ -202,6 +209,20 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
           </div>
         </SheetContent>
       </Sheet>
+
+      <ConfirmDialog
+        open={Boolean(restoreTarget)}
+        onOpenChange={(nextOpen) => {
+          if (!busyId && !nextOpen) {
+            setRestoreTarget(null);
+          }
+        }}
+        title={`Restore this ${restoreTarget?.type ?? "item"}?`}
+        description={`"${restoreTarget?.name ?? "This item"}" will be restored to its previous location.`}
+        confirmLabel="Restore"
+        isPending={Boolean(restoreTarget && busyId === restoreTarget.id)}
+        onConfirm={handleRestore}
+      />
 
       <AlertDialog open={Boolean(purgeTarget)} onOpenChange={(value) => !value && setPurgeTarget(null)}>
         <AlertDialogContent>

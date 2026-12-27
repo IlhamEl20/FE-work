@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,11 +38,13 @@ export function RenameDialog({ target, onOpenChange, onRenamed }: RenameDialogPr
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (target) {
       setName(target.name);
       setError(null);
+      setConfirmOpen(false);
     }
   }, [target]);
 
@@ -61,6 +64,17 @@ export function RenameDialog({ target, onOpenChange, onRenamed }: RenameDialogPr
     }
 
     setError(null);
+    setConfirmOpen(true);
+  };
+
+  const handleConfirm = async () => {
+    if (!target) {
+      return;
+    }
+    const value = name.trim();
+    if (!value) {
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (target.type === "folder") {
@@ -68,54 +82,71 @@ export function RenameDialog({ target, onOpenChange, onRenamed }: RenameDialogPr
       } else {
         await updateFileManagerFile(target.id, { name: value });
       }
+      setConfirmOpen(false);
       toast.success("Renamed");
       onOpenChange(false);
       onRenamed();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Unable to rename this item.");
+      setConfirmOpen(false);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Rename</DialogTitle>
-          <DialogDescription>Change the name of this {target?.type ?? "item"}.</DialogDescription>
-        </DialogHeader>
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          {error && (
-            <Alert variant="destructive">
-              <CircleAlert />
-              <AlertTitle>Could not rename</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="rename-item">Name</FieldLabel>
-              <Input
-                id="rename-item"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                autoFocus
-                maxLength={255}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner />}
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename</DialogTitle>
+            <DialogDescription>Change the name of this {target?.type ?? "item"}.</DialogDescription>
+          </DialogHeader>
+          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+            {error && (
+              <Alert variant="destructive">
+                <CircleAlert />
+                <AlertTitle>Could not rename</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="rename-item">Name</FieldLabel>
+                <Input
+                  id="rename-item"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  autoFocus
+                  maxLength={255}
+                />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Spinner />}
+                Save
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={(nextOpen) => {
+          if (!isSubmitting) {
+            setConfirmOpen(nextOpen);
+          }
+        }}
+        title={`Rename this ${target?.type ?? "item"}?`}
+        description={`"${target?.name ?? "This item"}" will be renamed to "${name.trim()}".`}
+        confirmLabel="Rename"
+        isPending={isSubmitting}
+        onConfirm={handleConfirm}
+      />
+    </>
   );
 }
