@@ -16,9 +16,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -102,13 +102,20 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-full sm:max-w-lg">
+        <SheetContent className="w-full min-w-0 overflow-hidden sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>Trash</SheetTitle>
-            <SheetDescription>Restore items or delete them permanently.</SheetDescription>
+            <div className="flex items-center gap-2">
+              <SheetTitle>Trash</SheetTitle>
+              {readOnly && <Badge variant="secondary">Read-only</Badge>}
+            </div>
+            <SheetDescription>
+              {readOnly
+                ? "Restore and delete actions are disabled for another user's trash."
+                : "Restore items or delete them permanently."}
+            </SheetDescription>
           </SheetHeader>
 
-          <div className="px-4 pb-6">
+          <div className="flex min-h-0 flex-1 flex-col px-4 pb-6">
             {isLoading ? (
               <div className="flex flex-col gap-2">
                 {["trash-1", "trash-2", "trash-3", "trash-4"].map((key) => (
@@ -137,31 +144,33 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
                 </EmptyHeader>
               </Empty>
             ) : (
-              <ScrollArea className="h-[calc(100dvh-10rem)] pr-3">
-                <ul className="flex flex-col gap-2">
+              <div className="min-h-0 flex-1 overflow-y-auto pr-3">
+                <ul className="flex w-full min-w-0 flex-col gap-2">
                   {items.map((item) => {
                     const Icon = item.type === "folder" ? Folder : File;
                     const isBusy = busyId === item.id;
                     return (
                       <li
                         key={`${item.type}-${item.id}`}
-                        className="border-border/70 flex items-center gap-3 rounded-lg border p-3"
+                        className="border-border/70 flex w-full min-w-0 flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center"
                       >
-                        <div className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-                          <Icon className="size-4" aria-hidden="true" />
-                        </div>
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span className="truncate text-sm font-medium">{item.name}</span>
-                          <span className="text-muted-foreground text-xs">
-                            {item.type === "folder"
-                              ? `${item.file_count} files, ${item.folder_count} folders`
-                              : formatBytes(item.size_bytes)}
-                            {" · "}
-                            Deleted {formatRelativeDate(item.deleted_at)}
-                          </span>
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <div className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                            <Icon className="size-4" aria-hidden="true" />
+                          </div>
+                          <div className="flex min-w-0 flex-1 flex-col gap-1">
+                            <span className="truncate text-sm font-medium">{item.name}</span>
+                            <span className="text-muted-foreground text-xs">
+                              {item.type === "folder"
+                                ? `${item.file_count} files, ${item.folder_count} folders`
+                                : formatBytes(item.size_bytes)}
+                              {" · "}
+                              Deleted {formatRelativeDate(item.deleted_at)}
+                            </span>
+                          </div>
                         </div>
                         {!readOnly && (
-                          <div className="flex items-center gap-1">
+                          <div className="flex shrink-0 flex-wrap items-center gap-2 self-end sm:self-auto">
                             <Button
                               type="button"
                               size="sm"
@@ -174,12 +183,13 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
                             </Button>
                             <Button
                               type="button"
-                              size="icon-sm"
-                              variant="ghost"
+                              size="sm"
+                              variant="destructive"
                               aria-label={`Delete ${item.name} permanently`}
                               onClick={() => setPurgeTarget(item)}
                             >
                               <Trash2 />
+                              Delete
                             </Button>
                           </div>
                         )}
@@ -187,7 +197,7 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
                     );
                   })}
                 </ul>
-              </ScrollArea>
+              </div>
             )}
           </div>
         </SheetContent>
@@ -203,7 +213,7 @@ export function TrashSheet({ open, onOpenChange, ownerId, readOnly, onChanged }:
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPurging}>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={isPurging} onClick={() => void handlePurge()}>
+            <AlertDialogAction disabled={isPurging} variant="destructive" onClick={() => void handlePurge()}>
               {isPurging && <Spinner />}
               Delete permanently
             </AlertDialogAction>
