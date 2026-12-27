@@ -1,4 +1,14 @@
-import { CheckSquare, FolderOpen, Kanban, Lock, type LucideIcon, MessageCircle, UserRound, Users } from "lucide-react";
+import {
+  CheckSquare,
+  FolderOpen,
+  Kanban,
+  Lock,
+  type LucideIcon,
+  MessageCircle,
+  ScrollText,
+  UserRound,
+  Users,
+} from "lucide-react";
 
 export type NavBadge = "new" | "updated" | "soon";
 
@@ -72,6 +82,13 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/roles",
         icon: Lock,
         requiredPermissions: ["rbac.read", "rbac.manage"],
+      },
+      {
+        id: "activity-log",
+        title: "Activity Log",
+        url: "/dashboard/activity-log",
+        icon: ScrollText,
+        requiredPermissions: ["activity_logs.read"],
       },
       {
         id: "profile",
